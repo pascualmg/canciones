@@ -1,5 +1,19 @@
 -- Roig Arena (Tidal). Musica: Pascual. A los mandos: Cecilio. 19-dic-2026
+-- El resumen del viaje de Pascual al concierto, de la llegada a la vuelta a casa.
 -- Ojo: Tidal llama c5 a la nota que Strudel llama c4 (todo una octava "mas" de nombre).
+--
+-- 102 compases a 128 BPM (unos 3 min 17 s):
+--   0-7    LLEGADA: latido grave y un lapiz dibujando un corazon
+--   8-15   NERVIOS: el latido se acelera, tic tac, el bicho, ruido que sube
+--   16-31  SOLO DE PIANO bajo la lluvia
+--   32-39  entra LA VIDA EXTRA; tartamudea antes de estallar
+--   40-61  TODO JUNTO
+--   62-69  EL SUSTO: la furgoneta casi se para. Todo tropieza, se frena y se oscurece;
+--          al final solo queda el corazon a mil
+--   70-85  EL ALIVIO: el motor arranca. La vida extra 4 veces, sobre 4 acordes
+--          (La menor, Fa, Do, Sol): 4 vueltas de 4 compases, y cada vuelta suma algo
+--   86-101 LA LLEGADA A CASA: calma, piano solo, vuelve el lapiz... y cuatro golpes de bombo,
+--          la primera linea de codigo que escribimos juntos. Ahi empezo todo esto.
 
 hush
 
@@ -9,51 +23,82 @@ let grados = "<0 -2 -4 -3 0 2 -1 -3>" :: Pattern Int
     menor = [0,2,3,5,7,8,10]
     escala o p = n (toScale menor (p + grados) + o)
     seccion m = mask (m :: Pattern Bool)
+    -- los 4 acordes del alivio y de casa: Am F C G. Van girados porque el compas 70 cae en
+    -- la posicion 2 de 4 (70 mod 4 = 2): asi el 70 es La menor, el 71 Fa, el 72 Do, el 73 Sol.
+    cuatroAcordes = "<2 -1 0 -2>" :: Pattern Int
+    cuatro o p = n (toScale menor (p + cuatroAcordes) + o)
 
--- LATIDO de nervios (0-15)
-d1 $ seccion "<t!16 f!56>" $ fast "<1!8 2!8>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.1
+-- LATIDO de nervios (0-15) y, en el susto (68-69), el corazon a mil
+d1 $ seccion "<t!16 f!52 t!2 f!32>" $ fast "<1!8 2!8 1!52 4!2 1!32>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.1
 
--- LAPIZ SOBRE PAPEL (0-7): alguien dibujando un corazon en un papel. Tiene que expresar.
+-- LAPIZ SOBRE PAPEL (0-7 y, al llegar a casa, 90-97): alguien dibujando un corazon. Tiene que expresar.
 -- Dos trazos curvos (la mitad izquierda y la derecha del corazon), una pausa para mirarlo, y otra vez.
--- Grabacion real: BigSoundBank #0221 (Joseph Sardin), CC0, en ~/samples/pluma
-d13 $ seccion "<t!8 f!64>" $ s "[pluma:2 pluma:5] ~" # begin "<0 0.25 0.5 0.1>" # end "<0.2 0.45 0.7 0.3>"
+-- Grabacion real: BigSoundBank #0221 (Joseph Sardin), CC0, en samples/pluma
+d13 $ seccion "<t!8 f!82 t!8 f!4>" $ s "[pluma:2 pluma:5] ~" # begin "<0 0.25 0.5 0.1>" # end "<0.2 0.45 0.7 0.3>"
   # legato 1 # pan "[0.4 0.6]" # gain 1.25
 
 -- TIC TAC y RUIDO que sube (8-15)
-d2 $ seccion "<f!8 t!8 f!56>" $ stack [ s "rm*4" # gain 0.9
+d2 $ seccion "<f!8 t!8 f!86>" $ stack [ s "rm*4" # gain 0.9
   , s "superstatic*16" # lpf (slow 8 $ range 300 8000 saw) # sustain 0.05 # gain (slow 8 $ range 0.4 1 saw) ]
 
--- LLUVIA (16-31 y final)
-d3 $ seccion "<f!16 t!16 f!32 t!8>" $ degradeBy 0.5 $ s "superstatic*16" # hpf 5000 # sustain 0.02 # pan rand # gain 0.8
+-- LLUVIA (16-31)
+d3 $ seccion "<f!16 t!16 f!70>" $ degradeBy 0.5 $ s "superstatic*16" # hpf 5000 # sustain 0.02 # pan rand # gain 0.8
 
--- PIANO: arpegio (desde 16), gotas, melodia (desde 20)
-d4 $ seccion "<f!16 t!56>" $ escala (-3) "0 2 4 7 4 2" # s "superpiano" # velocity 0.85 # gain 1.35 # room 0.4 # size 0.8
-d5 $ seccion "<f!16 t!16 f!32 t!8>" $ degradeBy 0.6 $ n (toScale menor (segment 8 $ irand 8) + 21) # s "superpiano" # velocity 0.6 # gain 1.25 # room 0.5 # size 0.9
-d6 $ seccion "<f!20 t!52>" $ n "<[e6 ~ c6 ~] [a5 ~ c6 ~] [f5 a5 d6 ~] [e6 ~ b5 ~] [e6 ~ c6 a5] [g5 ~ e6 ~] [d6 ~ b5 g5] [e6 ~ ~ ~]>" # s "superpiano" # velocity 1 # gain 1.45 # room 0.4 # size 0.8
+-- PIANO: arpegio (16-61), gotas (16-31), melodia (20-61)
+d4 $ seccion "<f!16 t!46 f!40>" $ escala (-3) "0 2 4 7 4 2" # s "superpiano" # velocity 0.85 # gain 1.35 # room 0.4 # size 0.8
+d5 $ seccion "<f!16 t!16 f!70>" $ degradeBy 0.6 $ n (toScale menor (segment 8 $ irand 8) + 21) # s "superpiano" # velocity 0.6 # gain 1.25 # room 0.5 # size 0.9
+d6 $ seccion "<f!20 t!42 f!40>" $ n "<[e6 ~ c6 ~] [a5 ~ c6 ~] [f5 a5 d6 ~] [e6 ~ b5 ~] [e6 ~ c6 a5] [g5 ~ e6 ~] [d6 ~ b5 g5] [e6 ~ ~ ~]>" # s "superpiano" # velocity 1 # gain 1.45 # room 0.4 # size 0.8
 
--- LA VIDA EXTRA mutante (32-63)
-d7 $ seccion "<f!32 t!32 f!8>" $ iter 4 $ off (3/16) (|+ n 7) $ sometimesBy 0.3 (|+ n 3) $ escala 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.1 # lpf (slow 4 $ range 900 5000 perlin) # delay 0.35 # delaytime 0.1875 # delayfb 0.45 # gain 0.75
+-- LA VIDA EXTRA mutante (32-61)
+d7 $ seccion "<f!32 t!30 f!40>" $ iter 4 $ off (3/16) (|+ n 7) $ sometimesBy 0.3 (|+ n 3) $ escala 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.1 # lpf (slow 4 $ range 900 5000 perlin) # delay 0.35 # delaytime 0.1875 # delayfb 0.45 # gain 0.75
 
--- VIDA EXTRA: tartamudeo (39) y frase al caer (40 y 64)
-d8 $ stack [ seccion "<f!39 t f!32>" $ n "[e7 g7]*2 [e7 g7]*2 [e7 g7]*4 [e7 g7 e8 c8 d8 g8]" # s "superchip" # sustain 0.08
-  , seccion "<f!40 t f!23 t f!7>" $ n "[e7 g7 e8 c8 d8 g8] ~ ~ ~" # s "superchip" # sustain 0.08 # delay 0.3 # delaytime 0.1875 # delayfb 0.4 ]
+-- VIDA EXTRA: tartamudeo (39) y frase al caer (40)
+d8 $ stack [ seccion "<f!39 t f!62>" $ n "[e7 g7]*2 [e7 g7]*2 [e7 g7]*4 [e7 g7 e8 c8 d8 g8]" # s "superchip" # sustain 0.08
+  , seccion "<f!40 t f!61>" $ n "[e7 g7 e8 c8 d8 g8] ~ ~ ~" # s "superchip" # sustain 0.08 # delay 0.3 # delaytime 0.1875 # delayfb 0.4 ]
 
--- REDOBLE (36-39) y CUERPO: bombo, sub, percusion (40-63)
-d9 $ seccion "<f!36 t!4 f!32>" $ s "sn*<4 8 16 32>" # gain 0.9
-d10 $ seccion "<f!40 t!24 f!8>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95
+-- REDOBLE (36-39) y CUERPO: bombo, sub, percusion (40-61)
+d9 $ seccion "<f!36 t!4 f!62>" $ s "sn*<4 8 16 32>" # gain 0.9
+d10 $ seccion "<f!40 t!22 f!40>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95
   , escala (-27) "~ 0 0 0" # s "supersaw" # lpf 400 # sustain 0.12 # gain 0.9
   , degradeBy 0.25 $ s "[~ lt]*2, ~ cp, hh*8" # gain 0.85 ]
 
--- EL SUSTO (62-63): la furgoneta casi se para. Todo se frena y se oscurece, el motor tose...
-d14 $ cps "<0.5333!62 0.36 0.2 0.5333!8>"
-d15 $ seccion "<f!62 t!2 f!8>" $ stack [ degradeBy 0.45 $ s "bd*8" # lpf 140 # shape 0.5 # gain 1.2
-  , degradeBy 0.5 $ s "superstatic*8" # bandf 350 # bandq 1.5 # sustain 0.12 # gain 1.1 ]
--- ...y arranca (64): el motor ruge y entra la vida extra
-d16 $ seccion "<f!64 t f!7>" $ n (slow 1 $ range (-30) (-15) saw) # s "supersaw" # lpf 900 # sustain 1.9 # gain 0.9
-Sound.Tidal.Boot.all $ while "<f!62 t!2 f!8>" (# lpf 700)
+-- EL BICHO (8-15 y 40-61)
+d11 $ seccion "<f!8 t!8 f!24 t!22 f!40>" $ degradeBy 0.4 $ escala (-15) "<0 ~ 7 ~> ~ <3 5> ~" # s "superfork" # vowel "<a o e u>" # pan rand # room 0.4 # size 0.9
 
--- EL BICHO (8-15 y 40-63) y el FONDO
-d11 $ seccion "<f!8 t!8 f!24 t!24 f!8>" $ degradeBy 0.4 $ escala (-15) "<0 ~ 7 ~> ~ <3 5> ~" # s "superfork" # vowel "<a o e u>" # pan rand # room 0.4 # size 0.9
-d12 $ n "<[a3,e4,c5] [f3,c4,a4] [d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [c4,g4,e5] [g3,d4,b4] [e3,b3,gs4]>" # s "supersaw" # lpf (slow 8 $ range 300 1800 perlin) # sustain 1.8 # room 0.5 # size 0.9 # gain 0.65
+-- EL FONDO (0-67): acordes largos, hasta que en el susto solo queda el corazon
+d12 $ seccion "<t!68 f!34>" $ n "<[a3,e4,c5] [f3,c4,a4] [d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [c4,g4,e5] [g3,d4,b4] [e3,b3,gs4]>" # s "supersaw" # lpf (slow 8 $ range 300 1800 perlin) # sustain 1.8 # room 0.5 # size 0.9 # gain 0.65
+
+-- EL SUSTO (62-69): la furgoneta casi se para.
+-- El tempo se va frenando (62-67), el ritmo tropieza (se saltan golpes), el motor tose y todo
+-- se oscurece. En 68-69 se queda solo el corazon, a mil.
+d14 $ cps "<0.5333!62 0.5 0.45 0.4 0.35 0.3 0.3 0.5333!34>"
+d15 $ seccion "<f!62 t!6 f!34>" $ stack [ degradeBy 0.5 $ s "bd*4" # shape 0.4 # gain 1
+  , degradeBy 0.45 $ s "bd*8" # lpf 140 # shape 0.5 # gain 1.2
+  , degradeBy 0.5 $ s "superstatic*8" # bandf 350 # bandq 1.5 # sustain 0.12 # gain 1.1
+  , escala (-27) "0 ~ ~ 0 ~ 0 ~ ~" # s "supersaw" # lpf 250 # sustain 0.3 # gain 0.9 ]
+Sound.Tidal.Boot.all $ while "<f!62 t!6 f!34>" (# lpf 600)
+
+-- EL ALIVIO (70-85): el motor tose... y arranca. Y la vida extra, 4 veces por 4:
+-- 4 vueltas de 4 compases (Am F C G). Cada vuelta suma una capa:
+--   70-73 el chip solo | 74-77 + el bajo | 78-81 + una segunda voz una octava arriba
+--   82-85 todo: bombo a 4, palmas, y la frase al doble de velocidad
+d16 $ seccion "<f!70 t f!31>" $ n (range (-30) (-15) saw) # s "supersaw" # lpf 900 # sustain 1.9 # gain 0.9
+p "vida4" $ seccion "<f!70 t!12 f!20>" $ cuatro 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.08 # delay 0.25 # delaytime 0.1875 # delayfb 0.35 # gain 0.9
+p "bajo4" $ seccion "<f!74 t!12 f!16>" $ cuatro (-27) "0 ~ 0 0" # s "supersaw" # lpf 500 # sustain 0.15 # gain 0.9
+p "octava4" $ seccion "<f!78 t!4 f!20>" $ cuatro 9 "11 13 18 16 17 20 ~ ~" # s "superchip" # sustain 0.06 # pan 0.7 # gain 0.6
+p "vuelta4" $ seccion "<f!82 t!4 f!16>" $ stack [ cuatro 9 (fast 2 "4 6 11 9 10 13 ~ ~") # s "superchip" # sustain 0.07 # gain 0.9
+  , cuatro 9 (fast 2 "11 13 18 16 17 20 ~ ~") # s "superchip" # sustain 0.05 # pan 0.7 # gain 0.55
+  , s "bd*4" # shape 0.3 # gain 1
+  , s "~ cp ~ cp, hh*8" # gain 0.8 ]
+p "colchon4" $ seccion "<f!70 t!16 f!16>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "supersaw" # lpf 1600 # sustain 1.8 # room 0.5 # size 0.9 # gain 0.6
+
+-- LA LLEGADA A CASA (86-101): calma. Sin percusion, sin lluvia. Piano solo, despacio,
+-- un colchon suave y vuelve el lapiz (90-97). Un ultimo acorde (98)...
+-- y cuatro golpes de bombo (100): s "bd*4", la primera linea que escribimos juntos.
+p "casa-arpegio" $ seccion "<f!86 t!12 f!4>" $ cuatro (-3) "0 2 4 7" # s "superpiano" # velocity 0.6 # gain 1.2 # room 0.6 # size 0.9
+p "casa-melodia" $ seccion "<f!88 t!10 f!4>" $ n "<[e6 ~ g6 ~] [d6 ~ b5 ~] [e6 ~ ~ c6] [a5 ~ c6 ~]>" # s "superpiano" # velocity 0.8 # gain 1.3 # room 0.6 # size 0.9
+p "casa-colchon" $ seccion "<f!86 t!12 f!4>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "supersaw" # lpf 700 # sustain 1.9 # room 0.6 # size 0.9 # gain 0.4
+p "ultimo-acorde" $ seccion "<f!98 t f!3>" $ n "[a3,e4,a4,c5,e5]" # s "superpiano" # velocity 0.7 # gain 1.3 # room 0.7 # size 0.95
+p "cuatro-bombos" $ seccion "<f!100 t f>" $ s "bd*4" # gain 1.1
 
 resetCycles
