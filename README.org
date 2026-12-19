@@ -30,3 +30,8 @@ Pascual dice qué quiere oír; Cecilio (una IA) lo escribe en código y lo hace 
 * Clases
 
 - =clases/=: la lección capa a capa, del bombo a la canción.
+
+* Samples propios
+
+- =samples/pluma/=: lápiz escribiendo en papel, troceado en 8. Original: «Pencil» (BigSoundBank #0221,
+  Joseph Sardin), licencia CC0. En el ordenador de música se cargan desde =~/samples/pluma/=.
