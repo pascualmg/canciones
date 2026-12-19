@@ -1,5 +1,8 @@
 #+TITLE: Canciones
 
+#+ATTR_HTML: :width 360
+[[file:imagenes/el-bug-roig.gif]]
+
 Canciones en código de Pascual y Cecilio. *Música: Pascual. A los mandos: Cecilio.*
 
 Pascual dice qué quiere oír; Cecilio (una IA) lo escribe en código y lo hace sonar en directo.
