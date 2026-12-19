@@ -44,7 +44,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 | =nix run .#rec -- x.wav= | Graba lo que suena (Ctrl+C para parar) |
 | =nix run .#check= | Cada canción evalúa, sin sonar (también en =nix flake check=) |
 | =nix run .#test= | El estudio arranca, contra un JACK de mentira y sin sonar |
-| =nix develop= | audacity, =piano= (VMPK + FluidSynth), mixxx y ffmpeg |
+| =nix develop= | audacity, =piano= (VMPK + FluidSynth; ojo: el teclado aún no se conecta solo al piano), mixxx y ffmpeg |
 
 * Cómo se toca
 

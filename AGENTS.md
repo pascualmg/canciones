@@ -33,6 +33,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     una nota de superpiano en silencio. Si dice «not installed» o «instrument not found», falta algo.
   - `nix develop`: audacity (editar muestras), `piano` (piano virtual: VMPK + FluidSynth con un
     piano de cola), mixxx (mezclar los WAV), ffmpeg (medir y masterizar).
+    PENDIENTE (19-dic): VMPK 0.9.2 no aparece en ALSA (no sale en `aconnect -i`), así que no se conecta
+    solo a FluidSynth. FluidSynth sí arranca. Sospecha: su driver de salida por defecto no es ALSA.
   - Lo que se toca sin reconstruir vive en `estudio/` (el arranque de SuperDirt, el `init.el` del
     editor, los guiones). El flake solo depende de nixpkgs.
   - Mientras el ordenador de música siga también con el módulo de NixOS (`superdirt-start`,
