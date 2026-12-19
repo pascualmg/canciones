@@ -18,20 +18,37 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 
 - **Strudel** (JavaScript, en el navegador, strudel.cc): bocetos rápidos y demos para la web.
 - **TidalCycles 1.10 + SuperCollider/SuperDirt**: la versión seria, la que se graba a WAV.
-  Hoy lo instala un módulo de NixOS; pronto, el flake de este repo:
-  - `superdirt-start` escucha en el puerto 57120; PID en `/tmp/superdirt.pid`, log en
-    `/tmp/superdirt.log`.
-  - `superdirt-rec fichero.wav` graba el monitor de la salida con pw-record.
-  - Lleva sc3-plugins (MdaPiano, etc.) y carga las synths de SuperDirt (superpiano, supersaw,
-    superchip, superfork, superstatic, superfm…). Si el log dice «instrument not found», faltan.
+  El estudio entero lo da el `flake.nix` de este repo (solo hace falta Nix, en Linux):
+  - `nix run .#dev`: el estudio a la vista, en un panel de procesos (process-compose): `superdirt`
+    (SuperDirt en el puerto 57120, con Dirt-Samples, Vowel, sc3-plugins y las muestras de
+    `samples/`) y `tidal` (un ghci con BootTidal que lee de `.data/tidal.in`). Su registro, en
+    `.data/`.
+  - `nix run .#tocar -- tidal/x.tidal` manda la canción entera al Tidal del panel, sentencia a
+    sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`.
+  - `nix run .#rec -- fichero.wav` graba el monitor de la salida con pw-record (Ctrl+C para parar).
+  - `nix run .#check`: cada `.tidal` del repo evalúa en ghci **sin sonar** (Tidal sin destinos:
+    no manda nada a SuperDirt). Dice la canción y la línea del primer error. Son los tests de las
+    canciones, y van también en `nix flake check`.
+  - `nix run .#test`: el estudio arranca contra un JACK de mentira (sin tarjeta de sonido) y toca
+    una nota de superpiano en silencio. Si dice «not installed» o «instrument not found», falta algo.
+  - `nix develop`: audacity (editar muestras), `piano` (piano virtual: VMPK + FluidSynth con un
+    piano de cola), mixxx (mezclar los WAV), ffmpeg (medir y masterizar).
+  - Lo que se toca sin reconstruir vive en `estudio/` (el arranque de SuperDirt, el `init.el` del
+    editor, los guiones). El flake solo depende de nixpkgs.
+  - Mientras el ordenador de música siga también con el módulo de NixOS (`superdirt-start`,
+    `superdirt-rec`), no levantes los dos SuperDirt a la vez: los dos quieren el puerto 57120.
+- **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es un Emacs pequeño con tidal-mode
+  y los `.el` de `herramientas/` cargados, sin la configuración de nadie (`estudio/init.el`).
+  `C-c C-s` arranca Tidal, `C-c C-c` manda la línea, `M-x tocar-cancion` la canción entera.
 - **Emacs (Doom) + tidal.el**: aquí se toca y aquí lo ve Pascual.
   - `herramientas/tidal-cecilio.el` añade `tocar-cancion` (`SPC m p`), que guarda el fichero
     y lo manda entero, y `parar-cancion` (`SPC m s`).
   - Sin tocar el teclado de Pascual: `emacsclient --eval '(tidal-send-string "...")'`.
   - Para que lo vea: el frame se llama `scratchpad-emacs` (Mod+e).
-- **Samples propios**: `samples/<nombre>/*.wav` en el repo, copiados a `~/samples/<nombre>/`
-  en el ordenador de música. Al añadir uno hay que **reiniciar SuperDirt**. Solo licencias libres (CC0
-  ideal); el origen se apunta en el README.
+- **Samples propios**: `samples/<nombre>/*.wav` en el repo. El SuperDirt de `nix run .#dev` los
+  carga de ahí (no hace falta copiarlos a `~/samples/`; el del módulo de NixOS sí los lee de
+  `~/samples/<nombre>/`). Al añadir uno hay que **reiniciar SuperDirt** (en el panel: el proceso
+  `superdirt`). Solo licencias libres (CC0 ideal); el origen se apunta en el README.
 
 ## Cómo se trabaja (lo que funciona)
 
@@ -42,12 +59,14 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 3. **Armonía por grados**: `escala o p = n (toScale menor (p + grados) + o)`; los acordes
    salen de `grados`, y todo lo melódico los sigue solo.
 4. Para auditar un trozo: `setCycle 58` salta al compás 58.
-5. **Commit tras cada cambio que a Pascual le guste.** Autor `Cecilio <info@pascualmg.dev>`,
+5. **Antes de cada commit, `nix run .#check`**: la canción evalúa entera sin sonar.
+6. **Commit tras cada cambio que a Pascual le guste.** Autor `Cecilio <info@pascualmg.dev>`,
    sin líneas de coautoría.
 
 ## Grabar y masterizar
 
-1. `tocar-cancion` (carga todo) y, a la vez, `superdirt-rec bruto.wav` + `resetCycles`.
+1. `tocar-cancion` (carga todo) y, a la vez, `nix run .#rec -- bruto.wav` (o `superdirt-rec`
+   con el módulo) + `resetCycles`. Sin Emacs: `nix run .#tocar -- tidal/x.tidal`.
    Graba la duración de la canción más 2-3 s: compases × 60 / BPM × 4, más lo que alarguen
    los cambios de tempo (el susto de Roig Arena añade unos 4 s).
 2. Mide por secciones antes de dar nada por bueno:
@@ -66,6 +85,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   tipos. Cada sentencia de nivel superior va en su propio bloque; ya lo hacen `tsend` y
   `tocar-cancion`.
 - **`all` es ambiguo** (Prelude y Tidal): escribe `Sound.Tidal.Boot.all`.
+- **Más de 16 capas: `p "nombre"`**. `d1`…`d16` son las que trae BootTidal; `d17` en adelante no
+  existe. `p "vida4" $ …` es una capa con nombre, y `nix run .#check` también la cuenta.
 - **Strudel**: no hagas aritmética sobre un control ya hecho (`n(...).add` falla). Mete la
   suma dentro de la cadena, antes de `n()`. `~!39` no vale en mini-notación: usa `.mask(...)`.
 - **Strudel robando el foco**: inyectar con xdotool le quita el teclado a Pascual y lo que
@@ -76,6 +97,14 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 - **La lluvia de Matrix (glmatrix) se come 3 núcleos**: si el ordenador va lento o la grabación de
   pantalla petardea, es eso.
 - **No reinicies pipewire** sin preguntar: puede dejar a Pascual sin audio en una llamada.
+- **En NixOS con PipeWire, cualquier cliente de JACK suena por la tarjeta de verdad**: el sistema
+  pone en `LD_LIBRARY_PATH` la libjack de PipeWire para todo. Por eso `nix run .#test` levanta su
+  propio JACK con el driver nulo, fuerza la libjack de jack2 y aparta `XDG_RUNTIME_DIR`: así no
+  suena aunque haya una llamada. Para probar sin sonido, usa eso, nunca `superdirt-start`.
+- **ghci sin locale muere callado** con la primera tilde de una canción (el sandbox de
+  `nix flake check` no tiene): el check pone `LC_ALL=C.UTF-8`.
+- **sclang con un error en el arranque no sale**: se queda esperando. `nix run .#test` lo corta al
+  primer `ERROR:` y mata su grupo (sclang y scsynth).
 - **Las capturas de pantalla llevan xmobar con IPs y nombres de máquinas**: recórtalas o
   difumínalas antes de publicar nada.
 

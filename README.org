@@ -13,8 +13,8 @@ No hace falta saber música ni instalar nada para empezar:
 3. Cambia un número y vuelve a pulsar Ctrl+Enter. Ya estás componiendo.
 
 Para ir en serio (mejor sonido y grabar a WAV) está la versión con TidalCycles y
-SuperCollider, en =tidal/=. Pronto, un =flake.nix= para levantar el estudio entero con un
-comando en cualquier ordenador con Nix.
+SuperCollider, en =tidal/=. El =flake.nix= levanta el estudio entero con un comando en
+cualquier Linux con Nix (ver «El estudio con Nix», abajo).
 
 ¿Trabajas con un asistente de IA? =AGENTS.md= tiene todo lo aprendido (método, receta de
 grabación y masterizado, tropiezos), y =.claude/agents/compositor.md= es un agente
@@ -30,6 +30,21 @@ compositor listo para usar.
 | Vida mutante (osc)| [[file:strudel/04-oscura.js]]    |                            | 138 BPM, frigio y un sonido FM desconocido         |
 | Roig Arena        | [[file:strudel/05-roig-arena.js]]| [[file:tidal/roig-arena.tidal]] | Llegada, nervios, solo de piano bajo la lluvia, vida extra, todo junto |
 | De POKE a play    | [[file:strudel/06-de-poke-a-play.js]] |                       | Del chip del Commodore al techno                   |
+
+* El estudio con Nix
+
+Todo fijado por Nix (SuperCollider, SuperDirt con sus muestras, sc3-plugins y Tidal); el flake
+solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudio/=.
+
+| Comando | Qué hace |
+|---------+----------|
+| =nix run .#dev= | El estudio en un panel de procesos: SuperDirt y Tidal |
+| =nix run .#tocar -- tidal/x.tidal= | Manda la canción entera al Tidal del panel (=--parar=: silencio) |
+| =nix run .#editor= | Un Emacs pequeño con tidal-mode y =herramientas/*.el= |
+| =nix run .#rec -- x.wav= | Graba lo que suena (Ctrl+C para parar) |
+| =nix run .#check= | Cada canción evalúa, sin sonar (también en =nix flake check=) |
+| =nix run .#test= | El estudio arranca, contra un JACK de mentira y sin sonar |
+| =nix develop= | audacity, =piano= (VMPK + FluidSynth), mixxx y ffmpeg |
 
 * Cómo se toca
 

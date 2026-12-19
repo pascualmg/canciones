@@ -1,0 +1,13 @@
+:set -fno-warn-orphans -Wno-type-defaults -XMultiParamTypeClasses -XOverloadedStrings
+:set prompt ""
+:set prompt-cont ""
+import Sound.Tidal.Boot
+import qualified Sound.Tidal.Stream.Types as EstudioT
+import qualified Control.Concurrent.MVar as EstudioM
+import qualified Data.Map.Strict as EstudioMapa
+default (Rational, Integer, Double, Pattern String)
+-- El arranque de Tidal de check: el de BootTidal.hs, pero sin ningún destino (no manda OSC a nadie, así que no
+-- suena), sin puerto de control y sin Link (no choca con un Tidal que esté sonando en la misma máquina). Tidal
+-- dice igual «Listening for external controls»: no es verdad, no abre ningún puerto.
+tidalInst <- mkTidalWith [] (defaultConfig {cCtrlListen = False, cEnableLink = False})
+instance Tidally where tidal = tidalInst

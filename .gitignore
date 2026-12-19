@@ -2,3 +2,5 @@
 *.flac
 *.mp4
 *.ogg
+.data/
+result*
