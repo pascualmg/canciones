@@ -1,5 +1,11 @@
 -- Roig Arena (Tidal). Musica: Pascual. A los mandos: Cecilio. 19-dic-2026
 -- El resumen del viaje de Pascual al concierto, de la llegada a la vuelta a casa.
+-- Esta cancion se ha hecho jugando con las matematicas y con el numero 4, y a la vez cuenta lo
+-- que Pascual sintio en el viaje. El 4 esta por todas partes: 4 tiempos por compas; el alivio
+-- son 4 vueltas de 4 compases (4 al cuadrado) sobre 4 acordes, sumando una capa por vuelta;
+-- el compas 70 cae en la posicion 2 de 4 (70 mod 4 = 2) y por eso los acordes van girados;
+-- el corazon del susto late a 4 veces su velocidad; y se despide con 4 bombos, bd*4.
+-- El porque del 4 se lo guardan ellos.
 -- Ojo: Tidal llama c5 a la nota que Strudel llama c4 (todo una octava "mas" de nombre).
 --
 -- 102 compases a 128 BPM (unos 3 min 17 s):
