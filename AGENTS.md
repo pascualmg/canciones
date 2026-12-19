@@ -122,6 +122,13 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   difumínalas antes de publicar nada.
 - **Comprobar que las máscaras suman lo que dura la canción** (si no, la sección se repite):
   `grep -oE 'seccion "<[^>]*>"' x.tidal | grep -oE '<[^>]*>' | while read -r m; do echo "$m" | tr -d '<>' | tr ' ' '\n' | awk -F'!' '{s+=($2==""?1:$2)} END{print s}'; done | sort | uniq -c`
+- **¡`pw-record --target "<sink>.monitor"` puede grabar el MICRO!** En el Mac con Asahi, ese
+  nombre no casa con ningún nodo y pw-record se engancha a la vez al monitor (solo el canal
+  izquierdo) y al micro de la casa: la grabación sale mono y con la habitación dentro. Pasó y
+  se publicó (20-dic). Graba con `pw-record --target "$(pactl get-default-sink)" -P
+  stream.capture.sink=true`, comprueba con `pw-link -l` que no entra ninguna fuente de captura,
+  y mira antes de publicar que los dos canales tienen música (L y R por separado con
+  `volumedetect`; R a -91 dB = algo va mal).
 - **Grabar del monitor de los altavoces de un Mac con Asahi** (`audio_effect.j316-convolver.monitor`)
   mete su ecualización y su limitador: las dinámicas salen aplanadas (la explosión suena igual
   de fuerte que la intro). Graba la salida del estudio, no la de los altavoces.
