@@ -19,6 +19,9 @@ Para ir en serio (mejor sonido y grabar a WAV) está la versión con TidalCycles
 SuperCollider, en =tidal/=. El =flake.nix= levanta el estudio entero con un comando en
 cualquier Linux con Nix (ver «El estudio con Nix», abajo).
 
+¿Cómo trabajamos y cómo va creciendo el estudio? Lo cuenta [[file:GUIA.org][GUIA.org]]: el bucle de componer, las
+herramientas (y las que están en obra) y la bitácora.
+
 ¿Trabajas con un asistente de IA? =AGENTS.md= tiene todo lo aprendido (método, receta de
 grabación y masterizado, tropiezos), y =.claude/agents/compositor.md= es un agente
 compositor listo para usar.
@@ -33,6 +36,8 @@ compositor listo para usar.
 | Vida mutante (osc)| [[file:strudel/04-oscura.js]]    |                            | 138 BPM, frigio y un sonido FM desconocido         |
 | Roig Arena        | [[file:strudel/05-roig-arena.js]]| [[file:tidal/roig-arena.tidal]] | Llegada, nervios, solo de piano bajo la lluvia, vida extra, todo junto |
 | De POKE a play    | [[file:strudel/06-de-poke-a-play.js]] |                       | Del chip del Commodore al techno                   |
+| No mires abajo    | [[file:strudel/07-no-mires-abajo.js]] | [[file:tidal/no-mires-abajo.tidal]] (boceto) | Punk rock con guitarras: subir sin mirar abajo |
+| Opus de neón      | [[file:strudel/08-opus-de-neon.js]] | [[file:tidal/opus-de-neon.tidal]] | Un arpegio que no para y todo crece: más oscuro, más cyberpunk (borrador) |
 
 * El estudio con Nix
 

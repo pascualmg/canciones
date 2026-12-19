@@ -120,9 +120,37 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   en el editor solo para lo suyo (`nix run .#tocar -- --parar`, lo del panel).
 - **Las capturas de pantalla llevan xmobar con IPs y nombres de máquinas**: recórtalas o
   difumínalas antes de publicar nada.
+- **Comprobar que las máscaras suman lo que dura la canción** (si no, la sección se repite):
+  `grep -oE 'seccion "<[^>]*>"' x.tidal | grep -oE '<[^>]*>' | while read -r m; do echo "$m" | tr -d '<>' | tr ' ' '\n' | awk -F'!' '{s+=($2==""?1:$2)} END{print s}'; done | sort | uniq -c`
+- **Grabar del monitor de los altavoces de un Mac con Asahi** (`audio_effect.j316-convolver.monitor`)
+  mete su ecualización y su limitador: las dinámicas salen aplanadas (la explosión suena igual
+  de fuerte que la intro). Graba la salida del estudio, no la de los altavoces.
+- **El registro del Tidal del panel no enseña lo que recibe** (ghci con búfer): para saber si
+  suena, mide el monitor (`pw-record` 4 s + `volumedetect`), no mires el registro.
+- **Una ruta sin seguimiento bloquea el `git pull`** si alguien la ha subido mientras: muévela
+  aparte y vuelve a tirar.
+
+## Trucos que funcionan
+
+- **Automatización como función del tiempo** (Haskell puro): `sig (\t -> …)` con tramos
+  (`| c < 64 = …`, con `c = fromRational t`). El filtro de «Opus de neón» se abre, se cierra en el
+  corte, se abre de golpe en la subida y se apaga al final, en una sola función. En Strudel,
+  lo mismo con `signal(c => …)`.
+- **Bombeo (sidechain a mano)**: `bombeo = (|* gain (fast 4 $ range 0.3 1 saw))`. Funciona si la
+  capa se re-dispara a menudo (acordes en `struct "t*16"`), porque el volumen se aplica al
+  inicio de cada nota.
+- **Escala por compás**: `scale "<minor minor minor harmonicMinor>" (p + acordes)`: un acorde
+  mayor (el V) dentro de una tonalidad menor, solo en el compás que toca. En Strudel,
+  `.scale("<F4:minor F4:minor F4:minor F4:harmonic minor>")`.
+- **Redoble que se acelera**: `s "sd*<4 4 8 8 16 16 32 32>"` con máscara de 8 compases que
+  empiece en un múltiplo de 8 (el `<>` cuenta por ciclo).
+- **Sintes de SuperDirt que existen** (no inventes): superpiano, superpwm, supersaw,
+  supersquare, superhoover, superchip, superstatic, entre otros. Bancos de muestras: los lista
+  el registro de SuperDirt al arrancar (218), p. ej. `909`, `808bd`, `808oh`, `808cy`,
+  `realclaps`, `hh`, `sd`, `cp`.
 
 ## Canciones
 
-Ver la tabla del README. La de referencia es `tidal/roig-arena.tidal`: el resumen del viaje
+Ver la tabla del README y `GUIA.org` (el bucle de trabajo y la bitácora). La de referencia es `tidal/roig-arena.tidal`: el resumen del viaje
 de Pascual al concierto. Lápiz dibujando un corazón, nervios, lluvia y piano, vida extra, el
 susto de la furgoneta y el arranque final.

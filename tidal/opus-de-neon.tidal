@@ -1,0 +1,92 @@
+-- Opus de neon (Tidal). Musica: Pascual. A los mandos: Cecilio. 20-dic-2026. Titulo provisional.
+-- Como «Opus» de Eric Prydz, pero mas oscuro y mas cyberpunk: UNA idea sencilla (un arpegio)
+-- que no para en toda la cancion y que va EVOLUCIONANDO: gana notas, cambia de armonia, tiene
+-- quien le responda. Todo lo demas crece a su alrededor mientras su filtro se abre, como un
+-- neon que se enciende. Es musica por procesos (como Reich o Riley): las reglas estan escritas
+-- y la cancion se hace sola.
+--
+-- Fa menor, 124 BPM, 128 compases (unos 4 min 8 s).
+-- Acordes: Fam - Reb - Lab - Mib; en la subida final, Fam - Reb - Mib - DO MAYOR (la menor
+-- armonica: ese Do mayor es la tension que pide volver a casa).
+--   0-7     EL ARPEGIO solo, con el filtro casi cerrado
+--   8-15    entra el BAJO que rueda, BOMBEANDO (cada golpe de bombo lo empuja hacia abajo)
+--   16-23   el BOMBO
+--   24-31   los CHARLES
+--   32-39   las PALMAS y el COLCHON, bombeando
+--   40-55   LA MELODIA (A): notas largas que bajan
+--   56-63   el arpegio DOBLA sus notas y le responde una segunda melodia (B)
+--   64-71   EL CORTE: se va el ritmo, el filtro se cierra; la melodia A, sola, en una sala enorme
+--   72-79   LA SUBIDA: redoble de caja que se acelera, ruido que sube y el filtro que se abre
+--   80-111  LA EXPLOSION: todo, con la armonia nueva (el Do mayor), el arpegio doblado por
+--           arriba, las dos melodias y, desde el 96, chispas de neon
+--   112-127 SE APAGAN LAS LUCES: se va el ritmo y el filtro se cierra hasta el silencio
+
+hush
+
+setcps (124/60/4)
+
+let menor = [0,2,3,5,7,8,10]
+    fa = 5                                        -- Fa: la tonica (n 0 es Do)
+    acordes = "<0 -2 2 -1>" :: Pattern Int        -- Fam Reb Lab Mib
+    acordesB = "<0 -2 -1 -3>" :: Pattern Int      -- Fam Reb Mib Do
+    escalasB = "<minor minor minor harmonicMinor>" :: Pattern String
+    grado o p = n (toScale menor (p + acordes) + fa + o)
+    gradoB o p = n (scale escalasB (p + acordesB) + fa + o)
+    seccion m = mask (m :: Pattern Bool)
+    arpegio = "0 2 4 7 4 2 4 9"
+    arpegioDoble = "0 2 4 7 4 2 4 9 0 2 4 7 11 9 7 4"
+    -- EL BOMBEO: en cada tiempo el volumen cae y vuelve a subir, como si el bombo empujara
+    bombeo = (|* gain (fast 4 $ range 0.3 1 saw))
+    -- EL FILTRO del arpegio, una funcion del tiempo escrita a mano (Haskell puro):
+    -- se abre 64 compases, se cierra en el corte, se abre de golpe en la subida y se apaga al final
+    filtro = sig f :: Pattern Double
+      where f t | c < 64 = 350 + c / 64 * 6000
+                | c < 72 = 500
+                | c < 80 = 500 + (c - 72) / 8 * 7500
+                | c < 112 = 8000
+                | otherwise = max 300 (8000 - (c - 112) / 16 * 7700)
+              where c = fromRational t :: Double
+    neon = s "superpwm" # sustain 0.16 # lpf filtro # resonance 0.3 # delay 0.4 # delaytime 0.375 # delayfb 0.45 # room 0.3
+
+-- EL ARPEGIO: 8 notas (0-55 y el corte y la subida, 64-79) y doblado a 16 (56-63 y 80-127)
+p "arpegio" $ seccion "<t!56 f!8 t!16 f!48>" $ grado 0 arpegio # neon # gain 0.9
+p "arpegio-doble" $ seccion "<f!56 t!8 f!16 t!48>" $ gradoB 0 arpegioDoble # neon # gain 0.85
+-- en la explosion, el arpegio se dobla una octava por arriba, un pelin despues
+p "arpegio-alto" $ seccion "<f!80 t!32 f!16>" $ off (1/16) id $ gradoB 12 arpegioDoble # neon # gain 0.45 # pan 0.7
+
+-- EL BAJO que rueda, bombeando (8-63 y 80-111)
+p "bajo" $ seccion "<f!8 t!56 f!64>" $ bombeo $ struct "~ t t t ~ t t t" $ grado (-24) "0" # s "supersaw" # sustain 0.12 # lpf 700 # gain 1
+p "bajo-b" $ seccion "<f!80 t!32 f!16>" $ bombeo $ struct "~ t t t ~ t t t" $ gradoB (-24) "0" # s "supersaw" # sustain 0.12 # lpf 800 # gain 1
+
+-- EL COLCHON: los acordes en semicorcheas, bombeando (32-79 y 80-127)
+p "colchon" $ seccion "<f!32 t!48 f!48>" $ bombeo $ struct "t*16" $ grado (-12) "[0,2,4]" # s "supersaw" # sustain 0.14 # lpf 1500 # room 0.5 # size 0.9 # gain 0.6
+p "colchon-b" $ seccion "<f!80 t!48>" $ bombeo $ struct "t*16" $ gradoB (-12) "[0,2,4]" # s "supersaw" # sustain 0.14 # lpf (sig (\t -> if t < 112 then 2200 else max 300 (2200 - fromRational (t - 112) / 16 * 1900))) # room 0.5 # size 0.9 # gain 0.6
+
+-- LA MELODIA A: notas largas que bajan (40-71; en el corte, sola y en una sala enorme)
+p "melodia-a" $ seccion "<f!40 t!32 f!56>" $ grado 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "superhoover" # sustain 0.5
+  # lpf 4000 # delay 0.35 # delaytime 0.375 # delayfb 0.4 # room (sig (\t -> if t >= 64 && t < 72 then 0.9 else 0.4)) # size 0.95 # gain 0.75
+p "melodia-a-b" $ seccion "<f!80 t!32 f!16>" $ gradoB 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "superhoover" # sustain 0.5
+  # lpf 5000 # delay 0.35 # delaytime 0.375 # delayfb 0.4 # room 0.4 # gain 0.75
+
+-- LA MELODIA B: la que responde, en los huecos de la A (56-63 y 88-111)
+p "melodia-b" $ seccion "<f!56 t!8 f!64>" $ grado 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "supersquare" # sustain 0.3 # lpf 3000 # pan 0.3 # room 0.4 # gain 0.55
+p "melodia-b-b" $ seccion "<f!88 t!24 f!16>" $ gradoB 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "supersquare" # sustain 0.3 # lpf 3500 # pan 0.3 # room 0.4 # gain 0.55
+
+-- LA BATERIA
+p "bombo" $ seccion "<f!16 t!48 f!16 t!40 f!8>" $ s "909*4" # gain 1.1
+p "charles" $ seccion "<f!24 t!40 f!16 t!32 f!16>" $ sometimesBy 0.25 (ply 2) $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.85 # pan 0.6
+p "charles-abiertos" $ seccion "<f!80 t!32 f!16>" $ s "~ 808oh ~ 808oh" # gain 0.75 # pan 0.4
+p "palmas" $ seccion "<f!32 t!32 f!16 t!32 f!16>" $ s "~ realclaps:1 ~ realclaps:1" # room 0.4 # size 0.7 # gain 0.95
+
+-- LA SUBIDA (72-79): redoble que se acelera y ruido que sube
+p "redoble" $ seccion "<f!72 t!8 f!48>" $ s "sd*<4 4 8 8 16 16 32 32>" # gain (slow 8 $ range 0.6 1.1 saw) # lpf (slow 8 $ range 1500 9000 saw)
+p "ruido" $ seccion "<f!72 t!8 f!48>" $ s "superstatic*16" # lpf (slow 8 $ range 300 9000 saw) # sustain 0.05 # gain (slow 8 $ range 0.4 1 saw)
+
+-- LA EXPLOSION (80 y 96): platillo y un golpe grave
+p "golpe" $ seccion "<f!80 t f!15 t f!31>" $ stack [s "808cy" # gain 1, s "808bd:3" # speed 0.7 # lpf 300 # gain 1.2]
+
+-- LAS CHISPAS DE NEON (96-111)
+p "chispas" $ seccion "<f!96 t!16 f!16>" $ degradeBy 0.55 $ n (toScale menor (segment 16 $ irand 8) + fa + 24) # s "superchip"
+  # sustain 0.05 # pan rand # delay 0.4 # delaytime 0.1875 # delayfb 0.4 # gain 0.6
+
+resetCycles

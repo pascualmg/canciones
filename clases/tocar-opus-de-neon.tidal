@@ -1,0 +1,63 @@
+-- Tocar «Opus de neon» en directo, paso a paso.
+-- La cancion entera (tidal/opus-de-neon.tidal) se toca sola. Aqui la tocas TU: cada bloque es un
+-- paso, y lo mandas con F6 (o C-c C-e) con el cursor dentro. Ve en orden y espera unos compases
+-- entre paso y paso: escucha que cambia. Lo que lleva «-- PRUEBA» es para que juegues tu.
+-- Antes: el estudio levantado (nix run .#dev) y el editor (nix run .#editor).
+
+-- PASO 0: el tempo y las herramientas (mandalo una vez; no suena nada)
+setcps (124/60/4)
+
+let menor = [0,2,3,5,7,8,10]
+    fa = 5
+    acordes = "<0 -2 2 -1>" :: Pattern Int
+    grado o p = n (toScale menor (p + acordes) + fa + o)
+    bombeo = (|* gain (fast 4 $ range 0.3 1 saw))
+
+-- PASO 1: el arpegio, con el filtro casi cerrado. Es la idea que no para.
+d1 $ grado 0 "0 2 4 7 4 2 4 9" # s "superpwm" # sustain 0.16 # lpf 400 # delay 0.4 # delaytime 0.375 # delayfb 0.45 # gain 0.9
+
+-- PASO 2: abre el filtro tu mismo. Cambia 400 por 1500, manda, luego 4000, manda.  -- PRUEBA
+d1 $ grado 0 "0 2 4 7 4 2 4 9" # s "superpwm" # sustain 0.16 # lpf 1500 # delay 0.4 # delaytime 0.375 # delayfb 0.45 # gain 0.9
+
+-- PASO 3: el bajo que rueda, bombeando
+d2 $ bombeo $ struct "~ t t t ~ t t t" $ grado (-24) "0" # s "supersaw" # sustain 0.12 # lpf 700
+
+-- PASO 4: el bombo. Desde aqui ya es techno.
+d3 $ s "909*4" # gain 1.1
+
+-- PASO 5: charles y palmas
+d4 $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.85
+d5 $ s "~ realclaps:1 ~ realclaps:1" # room 0.4 # gain 0.95
+
+-- PASO 6: el colchon de acordes, bombeando
+d6 $ bombeo $ struct "t*16" $ grado (-12) "[0,2,4]" # s "supersaw" # sustain 0.14 # lpf 1500 # room 0.5 # gain 0.6
+
+-- PASO 7: la melodia
+d7 $ grado 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "superhoover" # sustain 0.5 # delay 0.35 # delaytime 0.375 # delayfb 0.4 # room 0.4 # gain 0.75
+
+-- PASO 8: EL CORTE. Calla la bateria y el bajo (cada linea por separado, o las cuatro juntas)
+d2 silence
+d3 silence
+d4 silence
+d5 silence
+
+-- PASO 9: LA SUBIDA. Un redoble que se acelera solo durante 8 compases...
+d8 $ s "sd*<4 4 8 8 16 16 32 32>" # gain 1
+
+-- PASO 10: ...y cuando el redoble este a tope, LA EXPLOSION: vuelve todo de golpe
+-- (bloque entero de una vez, con F6) y el arpegio, doblado y con el filtro abierto
+d8 silence
+d2 $ bombeo $ struct "~ t t t ~ t t t" $ grado (-24) "0" # s "supersaw" # sustain 0.12 # lpf 800
+d3 $ s "909*4" # gain 1.1
+d4 $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.85
+d5 $ s "~ realclaps:1 ~ realclaps:1" # room 0.4 # gain 0.95
+d1 $ grado 0 "0 2 4 7 4 2 4 9 0 2 4 7 11 9 7 4" # s "superpwm" # sustain 0.16 # lpf 7000 # delay 0.4 # delaytime 0.375 # delayfb 0.45 # gain 0.85
+
+-- PRUEBAS para hacerla tuya:
+-- * Cambia las notas del arpegio (paso 1): "0 2 4 7 4 2 4 9" -> "0 3 4 7 4 3 4 9". Escucha.
+-- * Mete `every 4 rev $` delante de `grado` en el paso 1: cada 4 compases, al reves.
+-- * Cambia "909*4" por "909*4 909?": bombos fantasma al azar.
+-- * Cambia `acordes` en el paso 0 por "<0 -2 -1 -3>" y vuelve a mandar el paso 0: otra armonia.
+
+-- FIN: silencio total (o F8)
+hush

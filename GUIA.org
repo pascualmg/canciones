@@ -1,0 +1,126 @@
+#+TITLE: Guía: cómo componemos aquí y cómo va creciendo el estudio
+
+Esta guía cuenta *cómo trabajamos de verdad* en este repo: el bucle de componer, las
+herramientas que hay (y las que están en obra) y cómo va iterando el propio estudio. Es para
+quien llega nuevo, humano o agente. El detalle técnico fino (comandos exactos y tropiezos) está
+en [[file:AGENTS.md][AGENTS.md]]; aquí va el mapa.
+
+* Qué es esto
+
+Un estudio para *componer música programando*, reproducible con Nix: clonas el repo y, con un
+solo comando, tienes el estudio entero, igual en cualquier ordenador. Las canciones son código
+(TidalCycles, que es Haskell, y Strudel, que es JavaScript), así que se leen, se versionan, se
+comparan y se tocan en directo.
+
+Lo hacemos entre dos: *Pascual compone* (dice qué quiere sentir, con palabras normales) y
+*Cecilio está a los mandos* (lo convierte en código, lo hace sonar, graba y masteriza).
+
+* El bucle de componer
+
+#+begin_example
+   ┌──────────────────────────────────────────────────────────────────────────┐
+   │                                                                          │
+   ▼                                                                          │
+ IDEA ──► ESQUELETO ──► SUENA ──► «¿así?» ──► CAMBIO ──────────────────────────┘
+ (Pascual:  (mapa de      (en el     (Pascual:     (una capa, un número,
+ «más        compases y    estudio,   1 a 5, qué    una sección)
+ oscuro»)    capas)        al momento) sobra, qué
+                                       falta)
+                                          │ cuando le gusta
+                                          ▼
+                               COMMIT ──► GRABAR ──► MASTERIZAR ──► PUBLICAR
+                                          (.#rec)    (ffmpeg,        (audio + enlace
+                                                      -14 LUFS)       de Strudel)
+#+end_example
+
+1. *La idea* llega como una emoción, una historia o una canción de referencia («como Opus, pero
+   más oscuro y más cyberpunk»; «un susto, la furgoneta casi se para»).
+2. *El esqueleto* antes que las notas: cuántos compases, qué secciones (intro, corte, subida,
+   explosión…) y qué capa entra en cada una. Se escribe en la cabecera de la canción, como un
+   mapa.
+3. *Que suene enseguida*. Nada de escribir diez minutos sin oír: cada capa se escucha según
+   entra.
+4. *Preguntar poco y bien*: «¿del 1 al 5?» y «¿qué sobra o qué falta?». De las respuestas salen
+   los cambios. «Simplón» es una pista valiosa: normalmente pide *evolución* (que la idea
+   crezca y cambie) más que más capas.
+5. Cuando le gusta: commit, grabación, máster y, si toca, publicación.
+
+* Las herramientas
+
+| Comando                      | Para qué                                                                 |
+|------------------------------+--------------------------------------------------------------------------|
+| =nix run .#dev=              | levanta el estudio en un panel: SuperDirt (la orquesta) y Tidal          |
+| =nix run .#editor=           | Spacemacs preparado para Tidal: F5 toca, F6 el bloque, F8 para, F1 ayuda |
+| =nix run .#tocar -- X.tidal= | manda una canción entera al estudio, sin teclado                         |
+| =nix run .#rec -- X.wav=     | graba lo que suena                                                       |
+| =nix run .#check=            | comprueba que todas las canciones evalúan, sin sonar (los tests)         |
+| =nix develop=                | Audacity, piano virtual, Mixxx y ffmpeg                                  |
+
+Y fuera del flake, *Strudel* (strudel.cc), en el navegador: para enseñar una canción con un
+enlace, con las notas dibujándose. Cada canción importante tiene su versión en =strudel/=.
+
+** En obra: el rack de sintetizadores profesionales
+
+Los sintes de SuperDirt son básicos («simplones», en palabras de Pascual). Se está montando
+esto, para que el código siga siendo el mismo pero lo toquen instrumentos de verdad:
+
+#+begin_example
+ TIDAL ──MIDI──► Carla (rack, guardado en un fichero del repo)
+                   ├─ Surge XT: arpegio   ┐
+                   ├─ Surge XT: bajo      ├─► compresor con sidechain ─► sala ─► EQ ─► limitador ─► altavoces
+                   ├─ Surge XT: colchón   │
+                   └─ Surge XT: melodía   ┘
+ TIDAL ──────────► SuperDirt: batería y efectos rápidos ─────────────────────────────────────────────► altavoces
+#+end_example
+
+En Tidal se escribirá =# s "surge" # midichan N= en lugar de =# s "superpwm"=. Siguiente:
+mejores muestras de batería y un piano de verdad (sfizz con un piano libre).
+
+* Cómo se escribe una canción (las técnicas que usamos)
+
+- *Una capa por línea*, con un comentario de intención encima: la canción cuenta su historia al
+  leerla.
+- *Secciones con máscaras*: =seccion "<f!16 t!48 f!64>"= enciende una capa del compás 16 al 63.
+  Las cuentas de cada máscara tienen que sumar lo que dura la canción.
+- *Armonía por grados*: los acordes son una lista (="<0 -2 2 -1>"=) y todo lo melódico los
+  sigue solo. Para un acorde mayor dentro de una tonalidad menor (la tensión del cine de ciencia
+  ficción), escalas por compás: =scale "<minor minor minor harmonicMinor>"=.
+- *Automatizaciones como funciones del tiempo*: el filtro que se abre durante toda la canción
+  es una función de Haskell, =sig (\t -> …)=, escrita a mano por tramos.
+- *Bombeo*: =(|* gain (fast 4 $ range 0.3 1 saw))= hace que el bajo y los acordes respiren con
+  cada golpe de bombo.
+- *Evolución*: la idea principal no se queda quieta; dobla sus notas, se duplica por arriba,
+  cambia de armonía. Es lo que separa una canción de un bucle.
+- *Tensión*: corte (se va el ritmo), subida (redoble que se acelera, ruido que sube) y explosión.
+
+* Aprender a tocarlas
+
+En =clases/= hay ejercicios para tocar en directo, paso a paso:
+- =tidal-desde-cero.tidal=: dieciséis líneas, del primer bombo a las lambdas.
+- =tocar-opus-de-neon.tidal=: montar «Opus de neón» en directo, en diez pasos, con pruebas al
+  final para cambiarla.
+
+Cada canción grande debería tener su clase: es como Pascual aprende y la hace suya.
+
+* Cómo itera el propio estudio
+
+- *Quién toca qué*: el agente del estudio (music-composer) cuida =flake.nix= y =estudio/=; el
+  compositor cuida =tidal/=, =strudel/=, =clases/=, =herramientas/= y esta guía. Los dos
+  hacen =git pull= antes de cada commit, y cada uno commitea solo sus ficheros.
+- *Lo que se aprende, al momento, a =AGENTS.md=*: cada truco o tropiezo nuevo, en el mismo
+  commit del cambio. Así el siguiente agente no lo vuelve a pisar.
+- *Lo nuevo del estudio entra por necesidad de una canción*, no «por si acaso»: Surge entra
+  porque «Opus de neón» sonaba simplón.
+
+** Bitácora
+
+- *19-dic-2026*: primeros bocetos en Strudel. «Roig Arena» en Tidal (el resumen de un viaje a un
+  concierto). Atajos de Emacs para tocar canciones enteras. Muestras propias (un lápiz, CC0).
+- *19-dic*: el estudio reproducible con Nix (=nix run .#dev=, =.#tocar=, =.#rec=, =.#check=).
+  «No mires abajo»: primero con sintes (no funcionó: la referencia llevaba guitarras) y luego en
+  Strudel con guitarras.
+- *19-dic*: el editor del repo (primero con aire de Doom, luego Spacemacs de verdad, todo desde
+  Nix). Clase «Tidal desde cero».
+- *20-dic*: «Opus de neón» (borrador 2: arpegio que evoluciona, bombeo, dos melodías, la menor
+  armónica). Veredicto: la canción gusta, los sonidos son simplones. En obra: el rack con Surge
+  XT.
