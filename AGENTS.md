@@ -37,8 +37,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     solo a FluidSynth. FluidSynth sí arranca. Sospecha: su driver de salida por defecto no es ALSA.
   - Lo que se toca sin reconstruir vive en `estudio/` (el arranque de SuperDirt, el `init.el` del
     editor, los guiones). El flake solo depende de nixpkgs.
-  - Mientras el ordenador de música siga también con el módulo de NixOS (`superdirt-start`,
-    `superdirt-rec`), no levantes los dos SuperDirt a la vez: los dos quieren el puerto 57120.
+  - SuperDirt solo se levanta con `nix run .#dev` (el sistema ya no trae `superdirt-start` ni
+    `superdirt-rec`). Ojo si alguien tiene otro SuperDirt suelto: los dos quieren el puerto 57120.
 - **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es un Emacs con el aire de Doom
   (doom-one, doom-modeline, evil con `SPC` de líder, which-key) montado con Nix, con tidal-mode y
   los `.el` de `herramientas/` cargados, sin la configuración de nadie (`estudio/init.el`).
@@ -55,8 +55,7 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   - Sin tocar el teclado de Pascual: `emacsclient --eval '(tidal-send-string "...")'`.
   - Para que lo vea: el frame se llama `scratchpad-emacs` (Mod+e).
 - **Samples propios**: `samples/<nombre>/*.wav` en el repo. El SuperDirt de `nix run .#dev` los
-  carga de ahí (no hace falta copiarlos a `~/samples/`; el del módulo de NixOS sí los lee de
-  `~/samples/<nombre>/`). Al añadir uno hay que **reiniciar SuperDirt** (en el panel: el proceso
+  carga de ahí (no hace falta copiarlos a ningún otro sitio). Al añadir uno hay que **reiniciar SuperDirt** (en el panel: el proceso
   `superdirt`). Solo licencias libres (CC0 ideal); el origen se apunta en el README.
 
 ## Cómo se trabaja (lo que funciona)
@@ -74,8 +73,7 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 
 ## Grabar y masterizar
 
-1. `tocar-cancion` (carga todo) y, a la vez, `nix run .#rec -- bruto.wav` (o `superdirt-rec`
-   con el módulo) + `resetCycles`. Sin Emacs: `nix run .#tocar -- tidal/x.tidal`.
+1. `tocar-cancion` (carga todo) y, a la vez, `nix run .#rec -- bruto.wav` + `resetCycles`. Sin Emacs: `nix run .#tocar -- tidal/x.tidal`.
    Graba la duración de la canción más 2-3 s: compases × 60 / BPM × 4, más lo que alarguen
    los cambios de tempo (el susto de Roig Arena añade unos 4 s).
 2. Mide por secciones antes de dar nada por bueno:
@@ -109,7 +107,7 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 - **En NixOS con PipeWire, cualquier cliente de JACK suena por la tarjeta de verdad**: el sistema
   pone en `LD_LIBRARY_PATH` la libjack de PipeWire para todo. Por eso `nix run .#test` levanta su
   propio JACK con el driver nulo, fuerza la libjack de jack2 y aparta `XDG_RUNTIME_DIR`: así no
-  suena aunque haya una llamada. Para probar sin sonido, usa eso, nunca `superdirt-start`.
+  suena aunque haya una llamada. Para probar sin sonido, usa eso, nunca el estudio de verdad (`.#dev`).
 - **ghci sin locale muere callado** con la primera tilde de una canción (el sandbox de
   `nix flake check` no tiene): el check pone `LC_ALL=C.UTF-8`.
 - **sclang con un error en el arranque no sale**: se queda esperando. `nix run .#test` lo corta al

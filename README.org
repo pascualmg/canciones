@@ -70,4 +70,4 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 * Samples propios
 
 - =samples/pluma/=: lápiz escribiendo en papel, troceado en 8. Original: «Pencil» (BigSoundBank #0221,
-  Joseph Sardin), licencia CC0. SuperDirt los carga desde =~/samples/pluma/=.
+  Joseph Sardin), licencia CC0. El SuperDirt de =nix run .#dev= los carga desde aquí.
