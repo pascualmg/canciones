@@ -44,6 +44,14 @@ d10 $ seccion "<f!40 t!24 f!8>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95
   , escala (-27) "~ 0 0 0" # s "supersaw" # lpf 400 # sustain 0.12 # gain 0.9
   , degradeBy 0.25 $ s "[~ lt]*2, ~ cp, hh*8" # gain 0.85 ]
 
+-- EL SUSTO (62-63): la furgoneta casi se para. Todo se frena y se oscurece, el motor tose...
+d14 $ cps "<0.5333!62 0.36 0.2 0.5333!8>"
+d15 $ seccion "<f!62 t!2 f!8>" $ stack [ degradeBy 0.45 $ s "bd*8" # lpf 140 # shape 0.5 # gain 1.2
+  , degradeBy 0.5 $ s "superstatic*8" # bandf 350 # bandq 1.5 # sustain 0.12 # gain 1.1 ]
+-- ...y arranca (64): el motor ruge y entra la vida extra
+d16 $ seccion "<f!64 t f!7>" $ n (slow 1 $ range (-30) (-15) saw) # s "supersaw" # lpf 900 # sustain 1.9 # gain 0.9
+all $ while "<f!62 t!2 f!8>" (# lpf 700)
+
 -- EL BICHO (8-15 y 40-63) y el FONDO
 d11 $ seccion "<f!8 t!8 f!24 t!24 f!8>" $ degradeBy 0.4 $ escala (-15) "<0 ~ 7 ~> ~ <3 5> ~" # s "superfork" # vowel "<a o e u>" # pan rand # room 0.4 # size 0.9
 d12 $ n "<[a3,e4,c5] [f3,c4,a4] [d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [c4,g4,e5] [g3,d4,b4] [e3,b3,gs4]>" # s "supersaw" # lpf (slow 8 $ range 300 1800 perlin) # sustain 1.8 # room 0.5 # size 0.9 # gain 0.65
