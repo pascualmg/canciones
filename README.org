@@ -1,0 +1,32 @@
+#+TITLE: Canciones
+
+Canciones en código de Pascual y Cecilio. *Música: Pascual. A los mandos: Cecilio.*
+
+Pascual dice qué quiere oír; Cecilio (una IA) lo escribe en código y lo hace sonar en directo.
+
+* Canciones
+
+| Canción           | Strudel                          | Tidal                      | Qué es                                             |
+|-------------------+----------------------------------+----------------------------+----------------------------------------------------|
+| Primera           | [[file:strudel/01-primera.js]]   |                            | La primera: techno melódico en La menor, 124 BPM   |
+| Primera (sube)    | [[file:strudel/02-sube.js]]      |                            | Con viaje: break, drop, locura y la vida extra     |
+| Vida mutante      | [[file:strudel/03-mutante.js]]   |                            | Solo graves; el 1-UP de Mario armonizado y mutando |
+| Vida mutante (osc)| [[file:strudel/04-oscura.js]]    |                            | 138 BPM, frigio y un sonido FM desconocido         |
+| Roig Arena        | [[file:strudel/05-roig-arena.js]]| [[file:tidal/roig-arena.tidal]] | Llegada, nervios, solo de piano bajo la lluvia, vida extra, todo junto |
+| De POKE a play    | [[file:strudel/06-de-poke-a-play.js]] |                       | Del chip del Commodore al techno                   |
+
+* Cómo se toca
+
+- *Strudel*: pega el =.js= en [[https://strudel.cc][strudel.cc]] y Ctrl+Enter.
+- *Tidal*: con SuperDirt arrancado, abre el =.tidal= en Emacs (tidal-mode) y evalúa, o
+  =herramientas/tsend fichero.tidal= con un Tidal que lea de =/tmp/tidal.in=.
+
+* Herramientas
+
+- =herramientas/tsend=: parte un =.tidal= en sentencias y las manda a ghci como =:{ … :}=.
+- =herramientas/strudel-inyectar.sh=: mete =/tmp/strudel-actual.js= en la pestaña de Strudel
+  y lo evalúa (xdotool + xclip; roba el foco un segundo).
+
+* Clases
+
+- =clases/=: la lección capa a capa, del bombo a la canción.

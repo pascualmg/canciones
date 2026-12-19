@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# tsend fichero.tidal: cada sentencia (empieza en columna 0 con d<N>, hush, setcps, let, resetCycles...) va en su :{ :}
+awk '
+function flush(){ if(buf!=""){ printf ":{\n%s:}\n", buf; buf="" } }
+/^[[:space:]]*$/ {next}
+/^--/ {next}
+/^[^ \t]/ { flush() }
+{ buf = buf $0 "\n" }
+END{ flush() }' "$1" >> /tmp/tidal.in
