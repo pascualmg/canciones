@@ -50,7 +50,7 @@ d15 $ seccion "<f!62 t!2 f!8>" $ stack [ degradeBy 0.45 $ s "bd*8" # lpf 140 # s
   , degradeBy 0.5 $ s "superstatic*8" # bandf 350 # bandq 1.5 # sustain 0.12 # gain 1.1 ]
 -- ...y arranca (64): el motor ruge y entra la vida extra
 d16 $ seccion "<f!64 t f!7>" $ n (slow 1 $ range (-30) (-15) saw) # s "supersaw" # lpf 900 # sustain 1.9 # gain 0.9
-all $ while "<f!62 t!2 f!8>" (# lpf 700)
+Sound.Tidal.Boot.all $ while "<f!62 t!2 f!8>" (# lpf 700)
 
 -- EL BICHO (8-15 y 40-63) y el FONDO
 d11 $ seccion "<f!8 t!8 f!24 t!24 f!8>" $ degradeBy 0.4 $ escala (-15) "<0 ~ 7 ~> ~ <3 5> ~" # s "superfork" # vowel "<a o e u>" # pan rand # room 0.4 # size 0.9
