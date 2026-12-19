@@ -1,0 +1,71 @@
+-- No mires abajo (Tidal). Musica: Pascual. A los mandos: Cecilio. 19-dic-2026
+-- Metal moderno (metalcore con electronica, a lo Sleep Token / Spiritbox / Bring Me The Horizon):
+-- riffs graves que machacan, estribillos que vuelan y texturas electronicas.
+-- La idea: subir y no mirar abajo. Todo lo que es melodia SUBE; el ultimo estribillo sube un tono entero.
+-- Re menor, 140 BPM, afinacion grave (Re). Acordes: Rem - Sib - Fa - Do (i VI III VII), los 4 de siempre.
+-- Ojo: Tidal llama c5 a la nota que Strudel llama c4.
+--
+-- 72 compases (unos 2 min 3 s):
+--   0-7    LA BASE DE LA MONTANA: colchon, ruido de viento y un arpegio que no para de subir
+--   8-15   EMPIEZA LA SUBIDA (estrofa): el riff grave, bombo pegado al riff, caja en el 3
+--   16-23  ARRIBA (estribillo): acordes abiertos, doble bombo, la melodia vuela
+--   24-31  OTRA PARED (estrofa 2): el riff y glitches electronicos
+--   32-39  ARRIBA OTRA VEZ (estribillo 2)
+--   40-47  EL BORDE (breakdown): medio tiempo, lo mas grave, golpes con huecos... y en el 47, silencio: el salto
+--   48-55  EN EL AIRE: solo piano y colchon, subiendo
+--   56-67  MAS ALTO TODAVIA (estribillo final, un tono por encima)
+--   68-71  LA CIMA: el arpegio sigue subiendo solo hasta perderse
+
+hush
+
+setcps (140/60/4)
+
+let menor = [0,2,3,5,7,8,10]
+    re = -22 :: Pattern Note                         -- Re grave (73 Hz): la cuerda mas grave, afinada en Re
+    acordes = "<0 -2 2 -1>" :: Pattern Int           -- Rem Sib Fa Do, uno por compas
+    seccion m = mask (m :: Pattern Bool)
+    -- el ultimo estribillo (56-71) sube un tono entero: +2 semitonos solo a lo que tiene nota
+    subir = while "<f!56 t!16>" (|+ n 2)
+    grado o p = n (toScale menor (p + acordes) + o)
+
+-- LA BASE: colchon de acordes (todo el tema menos el salto)
+d1 $ seccion "<t!47 f t!24>" $ subir $ n ("<[2,9,14] [-2,5,10] [5,12,17] [0,7,12]>" - 12) # s "supersaw" # lpf (slow 8 $ range 600 2200 sine) # sustain 1.7 # room 0.6 # size 0.9 # gain 0.55
+
+-- VIENTO (0-7 y 68-71): ruido filtrado que respira
+d2 $ seccion "<t!8 f!60 t!4>" $ s "superstatic*8" # bandf (slow 4 $ range 400 3000 sine) # bandq 3 # sustain 0.4 # pan (slow 3 sine) # gain 0.7
+
+-- EL ARPEGIO QUE SUBE (0-7, 48-55 y 68-71): nunca baja, como quien no mira abajo
+d3 $ seccion "<t!8 f!40 t!8 f!12 t!4>" $ subir $ grado 2 "0 2 4 7 9 11 14 16" # s "superpiano" # velocity 0.6 # gain 1.15 # delay 0.4 # delaytime 0.2143 # delayfb 0.4 # room 0.5
+
+-- EL RIFF (estrofas 8-15 y 24-31): Re grave a semicorcheas con huecos, y un Mib que muerde
+d4 $ seccion "<f!8 t!8 f!8 t!8 f!40>" $ n ("0 0 ~ 0 ~ 0 0 ~ 0 ~ ~ 0 <3 5> ~ 1 ~" + re) # s "supersaw" # lpf 1800 # shape 0.85 # sustain 0.09 # gain 0.95
+d5 $ seccion "<f!8 t!8 f!8 t!8 f!40>" $ stack [ struct "t t ~ t ~ t t ~ t ~ ~ t t ~ t ~" $ s "bd:3" # gain 1.1
+  , s "~ ~ sn:1 ~" # gain 1.05
+  , s "hh*8" # gain 0.7 ]
+
+-- GLITCH electronico (24-31): trocitos que tartamudean
+d6 $ seccion "<f!24 t!8 f!40>" $ sometimesBy 0.5 (ply 2) $ degradeBy 0.5 $ s "glitch*8" # n (irand 8) # gain 0.8 # pan rand
+
+-- EL ESTRIBILLO (16-23, 32-39 y 56-67): acordes abiertos que suenan a pared, doble bombo
+d7 $ seccion "<f!16 t!8 f!8 t!8 f!16 t!12 f!4>" $ subir $ n ("<[0,7,12] [-4,3,8] [3,10,15] [-2,5,10]>" + re + 12) # s "supersaw" # lpf 2600 # shape 0.8 # sustain 0.45 # gain 0.9
+d8 $ seccion "<f!16 t!8 f!8 t!8 f!16 t!12 f!4>" $ stack [ s "bd:3*16" # gain 0.9
+  , s "~ sn:1 ~ sn:1" # gain 1.1
+  , s "<cr ~ ~ ~>" # gain 0.9
+  , s "hh*4" # gain 0.7 ]
+-- y la melodia que vuela por encima, siempre hacia arriba en cada frase
+d9 $ seccion "<f!16 t!8 f!8 t!8 f!16 t!12 f!4>" $ subir $ n (toScale menor "<[4 ~ 5 7] [7 ~ 8 9] [9 ~ 11 ~] [11 ~ 12 14]>" + 2) # s "supersaw" # lpf 4000 # sustain 0.35 # room 0.5 # size 0.8 # delay 0.25 # delaytime 0.2143 # gain 0.8
+
+-- EL BORDE (40-46): medio tiempo, lo mas grave posible, golpes con huecos y platos
+d10 $ seccion "<f!40 t!7 f!25>" $ stack [ n ("0 ~ ~ 0 ~ ~ 0 ~ ~ ~ 0 ~ 0 0 ~ ~" + re - 12) # s "supersaw" # lpf 900 # shape 0.9 # sustain 0.14 # gain 1
+  , struct "t ~ ~ t ~ ~ t ~ ~ ~ t ~ t t ~ ~" $ s "bd:3" # gain 1.15
+  , s "~ ~ sn:1 ~" # gain 1.1 # room 0.3
+  , s "cr ~ ~ ~" # gain 0.85 ]
+-- ...y en el 47, nada: el salto (todo calla un compas)
+
+-- EN EL AIRE (48-55): piano subiendo sobre los acordes, sin bateria
+d11 $ seccion "<f!48 t!8 f!16>" $ n (toScale menor "<[4 5 7 9] [7 8 9 11] [9 11 12 14] [11 12 14 16]>" + 2) # s "superpiano" # velocity 0.8 # gain 1.3 # room 0.6 # size 0.9
+
+-- LA CIMA (68-71): un ultimo acorde, abierto y alto
+d12 $ seccion "<f!68 t f!3>" $ n ("[2,9,14,21,26]" + 2) # s "superpiano" # velocity 0.75 # gain 1.3 # room 0.8 # size 0.95
+
+resetCycles
