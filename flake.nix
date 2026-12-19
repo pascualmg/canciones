@@ -6,7 +6,8 @@
   #   nix run .#rec -- X.wav            graba lo que suena (Ctrl+C para parar)
   #   nix run .#check                   cada canción .tidal evalúa en ghci, sin sonar (los tests de las canciones)
   #   nix run .#test                    el estudio arranca contra un JACK de mentira, sin sonar
-  #   nix run .#editor [-- X.tidal]     un Emacs pequeño con tidal-mode y los .el de herramientas/
+  #   nix run .#editor [-- X.tidal]     el editor: un Emacs con el aire de Doom, tidal-mode y los .el de herramientas/
+  #                                     (F5 toca, F6 el bloque, F8 para, F1 ayuda; ESTUDIO_EVIL=0 sin teclas de vim)
   #   nix develop                       las herramientas: audacity, el piano virtual (piano), mixxx, ffmpeg…
   #   nix flake check                   las canciones evalúan y el estudio se construye
   #
@@ -67,7 +68,32 @@
           cp "$(find ${pkgs.haskellPackages.tidal.data} -name BootTidal.hs | head -1)" "$out"
         '';
 
-        emacs = pkgs.emacs.pkgs.withPackages (e: [ e.tidal ]);
+        # El editor: Emacs con el aire de Doom, montado con Nix (Doom de verdad no se deja fijar). which-key viene
+        # con Emacs.
+        emacs = pkgs.emacs.pkgs.withPackages (e: [
+          e.tidal
+          e.doom-themes
+          e.doom-modeline
+          e.nerd-icons
+          e.evil
+          e.general
+          e.rainbow-delimiters
+          e.vertico
+          e.orderless
+          e.marginalia
+        ]);
+        # Las fuentes del editor (JetBrains Mono y los iconos de la modeline) junto a las del sistema, sin instalar
+        # nada: un fonts.conf que incluye el del sistema (si lo hay) y añade estas.
+        fuentes = pkgs.writeText "fonts.conf" ''
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+            <dir>${pkgs.jetbrains-mono}/share/fonts</dir>
+            <dir>${pkgs.nerd-fonts.symbols-only}/share/fonts</dir>
+            <cachedir prefix="xdg">fontconfig</cachedir>
+          </fontconfig>
+        '';
 
         # Un guion de estudio/ con su PATH y sus variables, lanzado con bash (nunca su shebang: en el sandbox no
         # hay /usr/bin/env).
@@ -115,7 +141,7 @@
 
         editor = pkgs.writeShellScriptBin "editor" ''
           export PATH=${lib.makeBinPath [ ghcTidal pkgs.git ]}:$PATH
-          export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal}
+          export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
           cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 2
           # El init.el del árbol de trabajo (se cambia sin reconstruir); si no está, el del flake.
           init=estudio/init.el

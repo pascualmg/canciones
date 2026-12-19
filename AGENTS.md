@@ -39,9 +39,16 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     editor, los guiones). El flake solo depende de nixpkgs.
   - Mientras el ordenador de música siga también con el módulo de NixOS (`superdirt-start`,
     `superdirt-rec`), no levantes los dos SuperDirt a la vez: los dos quieren el puerto 57120.
-- **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es un Emacs pequeño con tidal-mode
-  y los `.el` de `herramientas/` cargados, sin la configuración de nadie (`estudio/init.el`).
-  `C-c C-s` arranca Tidal, `C-c C-c` manda la línea, `M-x tocar-cancion` la canción entera.
+- **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es un Emacs con el aire de Doom
+  (doom-one, doom-modeline, evil con `SPC` de líder, which-key) montado con Nix, con tidal-mode y
+  los `.el` de `herramientas/` cargados, sin la configuración de nadie (`estudio/init.el`).
+  Pensado para quien no ha visto Emacs: F5 toca la canción, F6 el bloque del cursor, F8 para y
+  F1 es la ayuda, en cualquier modo. Los `.tidal` se abren escribiendo (modo insert); Esc y `SPC`
+  abren el menú (`SPC m p/b/l/s/t`: tocar, bloque, línea, parar, arrancar Tidal); escribiendo,
+  `M-SPC`. `ESTUDIO_EVIL=0` quita evil. Sin fichero sale una bienvenida con las canciones y si el
+  estudio está levantado. Tidal arranca solo al abrir un `.tidal`. De tidal.el siguen `C-c C-c`
+  (una línea) y `C-c C-e` (el bloque, en un solo `:{ :}`). `nix run .#editor -- --comprobar`
+  dice qué carga y qué hace cada tecla.
 - **Emacs (Doom) + tidal.el**: aquí se toca y aquí lo ve Pascual.
   - `herramientas/tidal-cecilio.el` añade `tocar-cancion` (`SPC m p`), que guarda el fichero
     y lo manda entero, y `parar-cancion` (`SPC m s`).
@@ -107,6 +114,9 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   `nix flake check` no tiene): el check pone `LC_ALL=C.UTF-8`.
 - **sclang con un error en el arranque no sale**: se queda esperando. `nix run .#test` lo corta al
   primer `ERROR:` y mata su grupo (sclang y scsynth).
+- **El editor tiene su propio Tidal** (arranca al abrir un `.tidal`); el del panel de `nix run .#dev`
+  es otro, el de `nix run .#tocar`. Los dos hablan con el mismo SuperDirt: si suenan a la vez, F8
+  en el editor solo para lo suyo (`nix run .#tocar -- --parar`, lo del panel).
 - **Las capturas de pantalla llevan xmobar con IPs y nombres de máquinas**: recórtalas o
   difumínalas antes de publicar nada.
 
