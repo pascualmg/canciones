@@ -4,6 +4,22 @@ Canciones en código de Pascual y Cecilio. *Música: Pascual. A los mandos: Ceci
 
 Pascual dice qué quiere oír; Cecilio (una IA) lo escribe en código y lo hace sonar en directo.
 
+* ¿Quieres hacer música en tu ordenador? Empieza aquí
+
+No hace falta saber música ni instalar nada para empezar:
+
+1. Abre [[https://strudel.cc][strudel.cc]] en el navegador.
+2. Copia cualquier =.js= de =strudel/= (o la lección de =clases/=), pégalo y pulsa Ctrl+Enter.
+3. Cambia un número y vuelve a pulsar Ctrl+Enter. Ya estás componiendo.
+
+Para ir en serio (mejor sonido y grabar a WAV) está la versión con TidalCycles y
+SuperCollider, en =tidal/=. Pronto, un =flake.nix= para levantar el estudio entero con un
+comando en cualquier ordenador con Nix.
+
+¿Trabajas con un asistente de IA? =AGENTS.md= tiene todo lo aprendido (método, receta de
+grabación y masterizado, tropiezos), y =.claude/agents/compositor.md= es un agente
+compositor listo para usar.
+
 * Canciones
 
 | Canción           | Strudel                          | Tidal                      | Qué es                                             |
@@ -18,7 +34,8 @@ Pascual dice qué quiere oír; Cecilio (una IA) lo escribe en código y lo hace 
 * Cómo se toca
 
 - *Strudel*: pega el =.js= en [[https://strudel.cc][strudel.cc]] y Ctrl+Enter.
-- *Tidal*: con SuperDirt arrancado, abre el =.tidal= en Emacs (tidal-mode) y evalúa, o
+- *Tidal*: con SuperDirt arrancado, abre el =.tidal= en Emacs (tidal-mode) y evalúa. Con
+  =herramientas/tidal-cecilio.el= cargado, =M-x tocar-cancion= la toca entera. Sin Emacs:
   =herramientas/tsend fichero.tidal= con un Tidal que lea de =/tmp/tidal.in=.
 
 * Herramientas
