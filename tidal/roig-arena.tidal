@@ -13,6 +13,12 @@ let grados = "<0 -2 -4 -3 0 2 -1 -3>" :: Pattern Int
 -- LATIDO de nervios (0-15)
 d1 $ seccion "<t!16 f!56>" $ fast "<1!8 2!8>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.1
 
+-- PLUMA SOBRE PAPEL (0-7): rasgueos de ruido filtrado, cortos e irregulares, como quien escribe
+d13 $ seccion "<t!8 f!64>" $ sometimesBy 0.35 (const silence) $ fast "<1 1.5 1 2>"
+  $ s "[superstatic*6 ~ superstatic*3 ~ ~ superstatic*8 ~ superstatic*2]"
+  # bandf (range 2500 6500 rand) # bandq 2.5 # sustain (range 0.03 0.14 rand)
+  # pan (range 0.35 0.65 perlin) # gain 1.1
+
 -- TIC TAC y RUIDO que sube (8-15)
 d2 $ seccion "<f!8 t!8 f!56>" $ stack [ s "rm*4" # gain 0.9
   , s "superstatic*16" # lpf (slow 8 $ range 300 8000 saw) # sustain 0.05 # gain (slow 8 $ range 0.4 1 saw) ]
