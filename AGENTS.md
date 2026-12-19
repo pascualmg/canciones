@@ -18,7 +18,7 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 
 - **Strudel** (JavaScript, en el navegador, strudel.cc): bocetos rápidos y demos para la web.
 - **TidalCycles 1.10 + SuperCollider/SuperDirt**: la versión seria, la que se graba a WAV.
-  Lo instala el módulo `programs/music-production.nix` de los dotfiles (solo en el ordenador de música):
+  Hoy lo instala un módulo de NixOS; pronto, el flake de este repo:
   - `superdirt-start` escucha en el puerto 57120; PID en `/tmp/superdirt.pid`, log en
     `/tmp/superdirt.log`.
   - `superdirt-rec fichero.wav` graba el monitor de la salida con pw-record.
@@ -71,9 +71,9 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 - **Strudel robando el foco**: inyectar con xdotool le quita el teclado a Pascual y lo que
   teclea acaba en el código («gr», «ola», «delay(.um3»…). Para trabajar en directo, Tidal
   por emacsclient.
-- **el ordenador de música usa fish**: por ssh, siempre `ssh el ordenador de música bash -s <<'EOF'`.
+- **Si el ordenador de música usa fish**, por ssh manda los scripts con `ssh host bash -s <<'EOF'`.
 - **ffmpeg por ssh se come el stdin del script**: usa `-nostdin`.
-- **La lluvia de Matrix (glmatrix) se come 3 núcleos**: si el ordenador de música va lento o la grabación de
+- **La lluvia de Matrix (glmatrix) se come 3 núcleos**: si el ordenador va lento o la grabación de
   pantalla petardea, es eso.
 - **No reinicies pipewire** sin preguntar: puede dejar a Pascual sin audio en una llamada.
 - **Las capturas de pantalla llevan xmobar con IPs y nombres de máquinas**: recórtalas o
