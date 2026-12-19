@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- La portada del estudio: un planeta como el de Spacemacs, con una onda y dos notas. Hecho a mano para el estudio. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <defs>
+    <radialGradient id="planeta" cx="38%" cy="32%" r="75%">
+      <stop offset="0%" stop-color="#c9b8f0"/>
+      <stop offset="45%" stop-color="#8f74c9"/>
+      <stop offset="100%" stop-color="#3f2d6b"/>
+    </radialGradient>
+    <linearGradient id="onda" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <circle cx="150" cy="150" r="128" fill="url(#planeta)"/>
+  <circle cx="112" cy="96" r="7" fill="#ffffff" opacity="0.18"/>
+  <circle cx="196" cy="214" r="10" fill="#2a1e4a" opacity="0.35"/>
+  <circle cx="86" cy="196" r="5" fill="#2a1e4a" opacity="0.3"/>
+  <!-- La onda: lo que suena. -->
+  <path d="M 30 150 C 50 150, 55 110, 72 110 S 92 190, 110 190 S 130 90, 150 90 S 170 210, 190 210 S 210 120, 228 120 S 250 150, 270 150"
+        fill="none" stroke="url(#onda)" stroke-width="9" stroke-linecap="round"/>
+  <!-- Dos corcheas unidas. -->
+  <g fill="#ffffff" transform="translate(168 40) rotate(-8)">
+    <ellipse cx="10" cy="62" rx="13" ry="9" transform="rotate(-20 10 62)"/>
+    <ellipse cx="58" cy="54" rx="13" ry="9" transform="rotate(-20 58 54)"/>
+    <rect x="20" y="6" width="5" height="56"/>
+    <rect x="68" y="-2" width="5" height="56"/>
+    <polygon points="20,6 73,-2 73,10 20,18"/>
+  </g>
+</svg>

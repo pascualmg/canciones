@@ -43,7 +43,8 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 |---------+----------|
 | =nix run .#dev= | El estudio en un panel de procesos: SuperDirt y Tidal |
 | =nix run .#tocar -- tidal/x.tidal= | Manda la canción entera al Tidal del panel (=--parar=: silencio) |
-| =nix run .#editor= | El editor: un Emacs con el aire de Doom, fácil aunque no hayas visto Emacs (F5 toca, F6 el bloque, F8 para, F1 ayuda) |
+| =nix run .#editor= | El editor: Spacemacs, configurado en el repo y fácil aunque no hayas visto Emacs (F5 toca, F6 el bloque, F8 para, F1 ayuda); todo de Nix, no baja nada |
+| =nix run .#editor-simple= | El de repuesto, sin Spacemacs (un Emacs con el aire de Doom) |
 | =nix run .#rec -- x.wav= | Graba lo que suena (Ctrl+C para parar) |
 | =nix run .#check= | Cada canción evalúa, sin sonar (también en =nix flake check=) |
 | =nix run .#test= | El estudio arranca, contra un JACK de mentira y sin sonar |
@@ -53,7 +54,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 
 - *Strudel*: pega el =.js= en [[https://strudel.cc][strudel.cc]] y Ctrl+Enter.
 - *Tidal*: con el estudio levantado (=nix run .#dev=), en otra terminal =nix run .#editor=, elige
-  una canción en la bienvenida y pulsa F5 (F6 toca el bloque del cursor, F8 para, F1 es la ayuda).
+  una canción en la portada y pulsa F5 (F6 toca el bloque del cursor, F8 para, F1 es la ayuda).
   Tidal arranca solo al abrir la canción. Sin Emacs:
   =herramientas/tsend fichero.tidal= con un Tidal que lea de =/tmp/tidal.in=.
 

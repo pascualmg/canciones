@@ -1,6 +1,7 @@
-;;; init.el --- el editor del estudio: un Emacs con el aire de Doom y tidal-mode  -*- lexical-binding: t; -*-
+;;; init.el --- el editor sencillo del estudio: un Emacs con el aire de Doom y tidal-mode  -*- lexical-binding: t; -*-
 ;;
-;; Lo lanza «nix run .#editor». No lee la configuración de nadie (-q): solo esto y los .el del proyecto. Los paquetes
+;; Lo lanza «nix run .#editor-simple»: es el de repuesto (el de «nix run .#editor» es Spacemacs, en spacemacs.d/). No
+;; lee la configuración de nadie (-q): solo esto, estudio.el (lo común) y los .el del proyecto. Los paquetes
 ;; (doom-themes, doom-modeline, evil, general, vertico…) los pone el flake; which-key viene con Emacs. Es del proyecto:
 ;; cámbialo a tu gusto (el de estudio/ del árbol de trabajo manda sobre el del flake, sin reconstruir).
 ;;
@@ -82,164 +83,12 @@
   (setq which-key-idle-delay 0.3)
   (which-key-mode 1))
 
-;;; Tidal.
 
-;; tidal.el lee estas variables al cargarse (y pregunta la versión del intérprete): van antes del require.
-(setq tidal-interpreter (or (getenv "ESTUDIO_GHCI") "ghci")
-      tidal-boot-script-path (getenv "ESTUDIO_BOOT"))
-(require 'tidal)
-(add-to-list 'auto-mode-alist '("\\.tidal\\'" . tidal-mode))
+;;; Lo común de los dos editores: Tidal, las teclas de función, las canciones (estudio.el, junto a este fichero).
 
-(defun estudio-tidal-vivo-p ()
-  "Si el Tidal del editor está arrancado."
-  (and (comint-check-proc tidal-buffer) t))
+(load (expand-file-name "estudio.el" (file-name-directory (or load-file-name buffer-file-name))) nil t)
 
-(defun estudio-arrancar-tidal ()
-  "Arranca Tidal (el ghci del estudio con BootTidal.hs) si no está arrancado. Su salida, en la ventana de al lado."
-  (interactive)
-  (if (estudio-tidal-vivo-p)
-      (when (called-interactively-p 'any) (message "Tidal ya está arrancado"))
-    (save-selected-window (tidal-start-haskell))
-    (message "Tidal arrancando: en unos segundos está listo (F5 ya se puede pulsar: espera su turno)")))
-
-(defun estudio--arrancar-al-abrir ()
-  "En tidal-mode: arranca Tidal en cuanto se ve el fichero, para que F5 funcione a la primera."
-  (when (and buffer-file-name (not noninteractive))
-    (run-at-time 0.3 nil #'estudio-arrancar-tidal)))
-(add-hook 'tidal-mode-hook #'estudio--arrancar-al-abrir)
-
-;; La salida de Tidal, abajo y en un tercio de la pantalla: la canción manda.
-(add-to-list 'display-buffer-alist
-             '("\\`\\*tidal\\*\\'" (display-buffer-reuse-window display-buffer-at-bottom) (window-height . 0.3)))
-
-(defun estudio--sentencias (texto)
-  "TEXTO de Tidal en sentencias para ghci: cada una (la línea de la columna 0 y las sangradas que la siguen) en su
-:{ :}. Juntas en un solo bloque, ghci da un error de tipos. Se saltan las líneas en blanco y los comentarios."
-  (let (bloques actual)
-    (dolist (l (split-string texto "\n"))
-      (cond
-       ((string-match-p "\\`[ \t]*\\'" l) nil)
-       ((string-match-p "\\`[ \t]*--" l) nil)
-       ((string-match-p "\\`[^ \t]" l)
-        (when actual (push (nreverse actual) bloques))
-        (setq actual (list l)))
-       (t (push l actual))))
-    (when actual (push (nreverse actual) bloques))
-    (mapconcat (lambda (b) (concat ":{\n" (string-join b "\n") "\n:}")) (nreverse bloques) "\n")))
-
-(defun estudio--cancion ()
-  "El buffer de la canción: el actual si es un .tidal; si no, el último .tidal que se ha visto."
-  (if (derived-mode-p 'tidal-mode)
-      (current-buffer)
-    (seq-find (lambda (b) (with-current-buffer b (derived-mode-p 'tidal-mode))) (buffer-list))))
-
-(defmacro estudio--con-cancion (&rest cuerpo)
-  "CUERPO en el buffer de la canción, con Tidal arrancado; si no hay canción abierta, lo dice."
-  `(let ((b (estudio--cancion)))
-     (if (not b)
-         (message "Abre antes una canción (.tidal): en la bienvenida (F1 ayuda), o SPC f f")
-       (with-current-buffer b
-         (estudio-arrancar-tidal)
-         ,@cuerpo))))
-
-(defun estudio-tocar-cancion ()
-  "Toca la canción entera desde el principio (F5, SPC m p). Usa `tocar-cancion' de herramientas/ si está cargado."
-  (interactive)
-  (estudio--con-cancion
-   (if (fboundp 'tocar-cancion)
-       (tocar-cancion)
-     (when buffer-file-name (save-buffer))
-     (tidal-send-string (estudio--sentencias (buffer-substring-no-properties (point-min) (point-max))))
-     (message "Sonando: %s (F8 para parar)" (buffer-name)))))
-
-(defun estudio-tocar-bloque ()
-  "Toca el bloque donde está el cursor: el párrafo entre líneas en blanco (F6, SPC m b)."
-  (interactive)
-  (estudio--con-cancion
-   (save-excursion
-     (let ((fin (progn (forward-paragraph) (point)))
-           (ini (progn (backward-paragraph) (point))))
-       (tidal-send-string (estudio--sentencias (buffer-substring-no-properties ini fin)))
-       (pulse-momentary-highlight-region ini fin)))
-   (message "Sonando el bloque (F8 para parar)")))
-
-(defun estudio-tocar-linea ()
-  "Manda la línea del cursor (SPC m l); como C-c C-c de tidal.el."
-  (interactive)
-  (estudio--con-cancion (tidal-run-line)))
-
-(defun estudio-parar ()
-  "Para todo lo que suena (F8, SPC m s): hush."
-  (interactive)
-  (if (not (estudio-tidal-vivo-p))
-      (message "Tidal no está arrancado: no suena nada desde aquí")
-    (if (fboundp 'parar-cancion) (parar-cancion) (tidal-send-string "hush"))
-    (message "Silencio")))
-
-;;; Los .el del proyecto.
-
-(defvar estudio-el-cargados nil "Los .el del proyecto que ha cargado el editor.")
-(defvar estudio-el-fallidos nil "Los .el del proyecto que no han cargado, con su error.")
-
-(defun estudio-cargar-el ()
-  "Carga los .el de las carpetas de ESTUDIO_EL (relativas al proyecto)."
-  (dolist (dir (split-string (or (getenv "ESTUDIO_EL") "herramientas") ":" t))
-    (when (file-directory-p dir)
-      (dolist (f (directory-files dir t "\\.el\\'"))
-        (let ((rel (file-relative-name f)))
-          (condition-case err
-              (progn (load f nil t) (push rel estudio-el-cargados))
-            (error (push (cons rel (error-message-string err)) estudio-el-fallidos)
-                   (message "editor: %s no carga: %s" rel (error-message-string err)))))))))
-
-;; Lo que el proyecto trae puede usar (require 'tidal-algo) entre sí: sus carpetas van al load-path.
-(dolist (dir (split-string (or (getenv "ESTUDIO_EL") "herramientas") ":" t))
-  (when (file-directory-p dir) (add-to-list 'load-path (expand-file-name dir))))
-(estudio-cargar-el)
-
-;;; La bienvenida y la ayuda.
-
-(defvar estudio-raiz (file-name-as-directory default-directory)
-  "La raíz del proyecto (el editor arranca en ella).")
-
-(defun estudio-canciones ()
-  "Los .tidal del proyecto, relativos a la raíz, sin mirar en las carpetas ocultas."
-  (sort (mapcar (lambda (f) (file-relative-name f estudio-raiz))
-                (directory-files-recursively
-                 estudio-raiz "\\.tidal\\'" nil
-                 (lambda (d) (not (string-prefix-p "." (file-name-nondirectory d))))))
-        #'string<))
-
-(defun estudio-levantado-p ()
-  "Si el estudio («nix run .#dev») está levantado: su panel responde en .data/process-compose.sock."
-  (let ((sock (expand-file-name ".data/process-compose.sock" estudio-raiz)))
-    (and (file-exists-p sock)
-         (condition-case nil
-             ;; La ruta de un socket tiene un límite (unos 100 caracteres): si la absoluta se pasa, la relativa (el
-             ;; editor arranca en la raíz).
-             (progn (delete-process (make-network-process
-                                     :name "estudio-sonda" :family 'local :noquery t
-                                     :service (if (> (length sock) 100) ".data/process-compose.sock" sock)))
-                    t)
-           (error nil)))))
-
-(defconst estudio-teclas
-  '(("F5" . "tocar la canción entera")
-    ("F6" . "tocar el bloque del cursor")
-    ("F8" . "parar todo")
-    ("F1" . "ayuda"))
-  "Las teclas de función, para la bienvenida y la ayuda.")
-
-(defface estudio-titulo '((t :inherit font-lock-keyword-face :weight bold :height 2.2))
-  "El título de la bienvenida.")
-(defface estudio-seccion '((t :inherit font-lock-function-name-face :weight bold :height 1.2))
-  "Los títulos de sección de la bienvenida y la ayuda.")
-(defface estudio-tecla '((t :inherit font-lock-constant-face :weight bold))
-  "Una tecla en la bienvenida y la ayuda.")
-
-(defun estudio-abrir-cancion (fichero)
-  "Abre FICHERO (relativo a la raíz)."
-  (find-file (expand-file-name fichero estudio-raiz)))
+;;; La bienvenida.
 
 (defvar-local estudio--lista nil "Las canciones que enseña la bienvenida, en orden.")
 
@@ -325,7 +174,7 @@
                                (when (and b (get-buffer-window b))
                                  (with-current-buffer b (estudio--pinta-bienvenida)))))))
 
-(defconst estudio-texto-ayuda
+(setq estudio-texto-ayuda
   "Ayuda del estudio
 
 Teclas que valen en cualquier sitio
@@ -353,7 +202,7 @@ El menú (como en Doom)
     s parar · t arrancar Tidal
 
 Sin las teclas de vim
-  Lanza el editor con ESTUDIO_EVIL=0 nix run .#editor: un Emacs de los de siempre.
+  Lanza el editor con ESTUDIO_EVIL=0 nix run .#editor-simple: un Emacs de los de siempre.
   El menú queda en M-SPC; las teclas de función, igual.
 
 Para que suene
@@ -361,27 +210,7 @@ Para que suene
   El Tidal del editor arranca solo al abrir una canción; su salida, en la ventana *tidal*.
 
 Pulsa q para cerrar esta ayuda."
-  "El texto de la ayuda (F1).")
-
-(define-derived-mode estudio-ayuda-mode special-mode "Ayuda"
-  "La ayuda del estudio.")
-
-(defun estudio-ayuda ()
-  "La ayuda del estudio (F1)."
-  (interactive)
-  (let ((b (get-buffer-create "*ayuda del estudio*")))
-    (with-current-buffer b
-      (let ((inhibit-read-only t))
-        (erase-buffer)
-        (insert estudio-texto-ayuda)
-        (goto-char (point-min))
-        (put-text-property (point) (line-end-position) 'face 'estudio-titulo)
-        (while (re-search-forward "^[^ \n].*$" nil t)
-          (unless (= (match-beginning 0) (point-min))
-            (put-text-property (match-beginning 0) (match-end 0) 'face 'estudio-seccion)))
-        (goto-char (point-min)))
-      (estudio-ayuda-mode))
-    (pop-to-buffer b)))
+)
 
 ;; Sin fichero en la línea de órdenes, la bienvenida; y abajo, lo primero que hay que saber (en vez del mensaje de
 ;; Emacs, que sale después de este gancho: de ahí el temporizador). Con initial-buffer-choice, Emacs la enseñaría
@@ -393,13 +222,6 @@ Pulsa q para cerrar esta ayuda."
               (run-at-time 0.2 nil #'message "F1 ayuda · F5 toca la canción · F6 el bloque · F8 para"))))
 
 ;;; Las teclas.
-
-;; Las de función, en cualquier modo (también escribiendo y sin evil).
-(defconst estudio-teclas-funcion
-  '(("<f5>" . estudio-tocar-cancion)
-    ("<f6>" . estudio-tocar-bloque)
-    ("<f8>" . estudio-parar)
-    ("<f1>" . estudio-ayuda)))
 
 (defvar estudio-lider "SPC" "El prefijo del menú en modo normal.")
 (defvar estudio-lider-escribiendo "M-SPC" "El prefijo del menú escribiendo, o siempre sin evil.")
@@ -436,13 +258,6 @@ Pulsa q para cerrar esta ayuda."
     ("q" nil "salir") ("q q" save-buffers-kill-terminal "salir"))
   "El menú del líder: (TECLAS ORDEN DESCRIPCIÓN); sin orden, un submenú.")
 
-(defconst estudio-menu-tidal
-  '(("p" estudio-tocar-cancion "tocar la canción")
-    ("b" estudio-tocar-bloque "tocar el bloque")
-    ("l" estudio-tocar-linea "mandar la línea")
-    ("s" estudio-parar "parar todo")
-    ("t" estudio-arrancar-tidal "arrancar Tidal"))
-  "El menú local de los .tidal (SPC m).")
 
 (defun estudio--definiciones (menu)
   "MENU en la forma de `general-define-key': TECLA (ORDEN :which-key DESCRIPCIÓN)."
@@ -454,8 +269,6 @@ Pulsa q para cerrar esta ayuda."
 
 (when (estudio--requiere 'general)
   (general-override-mode 1)
-  (apply #'general-define-key :keymaps 'override
-         (mapcan (lambda (k) (list (car k) (cdr k))) estudio-teclas-funcion))
   (if estudio-evil
       (progn
         (apply #'general-define-key :states '(normal visual motion insert emacs) :keymaps 'override
@@ -470,15 +283,15 @@ Pulsa q para cerrar esta ayuda."
     (apply #'general-define-key :keymaps 'tidal-mode-map :prefix (concat estudio-lider " m")
            "" '(:ignore t :which-key "canción")
            (estudio--definiciones estudio-menu-tidal))))
-;; Sin general (otro Emacs), al menos las teclas de función.
-(unless (featurep 'general)
-  (dolist (k estudio-teclas-funcion) (keymap-global-set (car k) (cdr k))))
+
+;; Las de función, después de evil y general: su mapa va el primero de todos.
+(estudio-poner-teclas-de-funcion)
 
 ;;; --comprobar
 
 (defun estudio-comprobar ()
-  "Lo que hace «nix run .#editor -- --comprobar»: dice qué ha cargado, qué hace cada tecla y qué verá la bienvenida,
-y sale con 1 si algo no ha cargado."
+  "Lo que hace «nix run .#editor-simple -- --comprobar»: dice qué ha cargado, qué hace cada tecla y qué verá la
+bienvenida, y sale con 1 si algo no ha cargado."
   (let ((bien t))
     (princ (format "editor: tidal-mode %s\n" (if (featurep 'tidal) "cargado" "NO cargado")))
     (unless (featurep 'tidal) (setq bien nil))
@@ -492,20 +305,9 @@ y sale con 1 si algo no ha cargado."
     (princ (if estudio-evil
                "editor: evil encendido (los .tidal se abren escribiendo; Esc y SPC para el menú)\n"
              "editor: evil apagado (ESTUDIO_EVIL=0)\n"))
-    (dolist (k estudio-teclas-funcion)
-      (princ (format "editor: %s %s\n" (car k) (key-binding (kbd (car k))))))
-    (with-temp-buffer
-      (tidal-mode)
-      (when estudio-evil (evil-normal-state))
-      (dolist (k estudio-menu-tidal)
-        (let ((teclas (concat estudio-lider " m " (car k))))
-          (princ (format "editor: %s %s\n" teclas (key-binding (kbd teclas)))))))
-    (when (memq #'estudio--arrancar-al-abrir tidal-mode-hook)
-      (princ "editor: al abrir un .tidal arranca Tidal si no está\n"))
+    (unless (estudio-comprobar-comun estudio-lider estudio-evil) (setq bien nil))
     (dolist (c (estudio-canciones)) (princ (format "editor: bienvenida: %s\n" c)))
     (princ (format "editor: bienvenida: estudio %s\n" (if (estudio-levantado-p) "levantado" "apagado")))
-    (dolist (f (reverse estudio-el-cargados)) (princ (format "editor: cargado %s\n" f)))
-    (dolist (f (reverse estudio-el-fallidos)) (princ (format "editor: %s no carga: %s\n" (car f) (cdr f))))
-    (kill-emacs (if (and bien (null estudio-el-fallidos)) 0 1))))
+    (kill-emacs (if bien 0 1))))
 
 ;;; init.el termina aquí

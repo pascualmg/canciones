@@ -6,8 +6,9 @@
   #   nix run .#rec -- X.wav            graba lo que suena (Ctrl+C para parar)
   #   nix run .#check                   cada canción .tidal evalúa en ghci, sin sonar (los tests de las canciones)
   #   nix run .#test                    el estudio arranca contra un JACK de mentira, sin sonar
-  #   nix run .#editor [-- X.tidal]     el editor: un Emacs con el aire de Doom, tidal-mode y los .el de herramientas/
-  #                                     (F5 toca, F6 el bloque, F8 para, F1 ayuda; ESTUDIO_EVIL=0 sin teclas de vim)
+  #   nix run .#editor [-- X.tidal]     el editor: Spacemacs fijado, con la config del proyecto (estudio/spacemacs.d),
+  #                                     tidal-mode y los .el de herramientas/ (F5 toca, F6 el bloque, F8 para, F1 ayuda)
+  #   nix run .#editor-simple           el de repuesto: un Emacs con el aire de Doom (estudio/init.el)
   #   nix develop                       las herramientas: audacity, el piano virtual (piano), mixxx, ffmpeg…
   #   nix flake check                   las canciones evalúan y el estudio se construye
   #
@@ -68,8 +69,8 @@
           cp "$(find ${pkgs.haskellPackages.tidal.data} -name BootTidal.hs | head -1)" "$out"
         '';
 
-        # El editor: Emacs con el aire de Doom, montado con Nix (Doom de verdad no se deja fijar). which-key viene
-        # con Emacs.
+        # El editor sencillo (editor-simple, el de repuesto): Emacs con el aire de Doom, montado con Nix. which-key
+        # viene con Emacs.
         emacs = pkgs.emacs.pkgs.withPackages (e: [
           e.tidal
           e.doom-themes
@@ -82,6 +83,76 @@
           e.orderless
           e.marginalia
         ]);
+        # El editor: Spacemacs de verdad, fijado por rev y hash. Su configuración es del proyecto
+        # (estudio/spacemacs.d/); los paquetes de sus capas los da Nix (abajo), para que no baje nada de ELPA.
+        spacemacs = pkgs.fetchFromGitHub {
+          owner = "syl20bnr";
+          repo = "spacemacs";
+          rev = "c2b804e0b6fb4d0d4ddea97f334239cbc79edeab"; # develop, 19-dic-2026
+          hash = "sha256-oA1BVcFl1oYH0qL45zCTBg089eaaV4cogPrbp3AUuwA=";
+        };
+        emacsSpacemacs = pkgs.emacs.pkgs.withPackages (e: map (n: e.${n}) paquetesSpacemacs ++ paquetesFuera e);
+        # Los paquetes que usan las capas de estudio/spacemacs.d (la distribución «spacemacs» y la capa estudio), de
+        # nixpkgs. Si se añade una capa y falta alguno, «nix run .#editor -- --comprobar» dice qué ha bajado de ELPA:
+        # va aquí (o abajo, si nixpkgs no lo tiene).
+        paquetesSpacemacs = [
+          "ace-link" "ace-window" "aggressive-indent" "all-the-icons" "anzu" "async" "auto-highlight-symbol" "avy"
+          "bind-map" "centered-cursor-mode" "cfrs" "clean-aindent-mode" "column-enforce-mode" "cond-let" "dash"
+          "define-word" "devdocs" "diminish" "dired-quick-sort" "disable-mouse" "dotenv-mode" "drag-stuff"
+          "dumb-jump" "eval-sexp-fu" "evil" "evil-anzu" "evil-args" "evil-cleverparens" "evil-collection"
+          "evil-easymotion" "evil-exchange" "evil-goggles" "evil-indent-plus" "evil-lion" "evil-lisp-state"
+          "evil-matchit" "evil-nerd-commenter" "evil-numbers" "evil-surround" "evil-textobj-line" "evil-tutor"
+          "evil-visual-mark-mode" "evil-visualstar" "expand-region" "eyebrowse" "f" "fancy-battery" "golden-ratio"
+          "google-translate" "goto-chg" "helm" "helm-comint" "helm-core" "helm-descbinds" "helm-make"
+          "helm-mode-manager" "helm-org" "helm-projectile" "helm-purpose" "helm-xref" "highlight-indentation"
+          "highlight-numbers" "highlight-parentheses" "hl-todo" "ht" "hungry-delete" "hydra" "iedit" "imenu-list"
+          "indent-guide" "link-hint" "lorem-ipsum" "lv" "multi-line" "nerd-icons" "open-junk-file" "org-superstar"
+          "page-break-lines" "paradox" "paredit" "parent-mode" "password-generator" "pcre2el" "persp-mode" "pfuture"
+          "popup" "popwin" "posframe" "powerline" "projectile" "quickrun" "rainbow-delimiters" "restart-emacs" "s"
+          "shift-number" "shut-up" "smartparens" "spaceline" "spinner" "string-edit-at-point" "string-inflection"
+          "symbol-overlay" "symon" "tidal" "toc-org" "treemacs" "treemacs-evil" "treemacs-icons-dired"
+          "treemacs-persp" "treemacs-projectile" "undo-fu-session" "uuidgen" "visual-fill-column" "vi-tilde-fringe"
+          "volatile-highlights" "vundo" "wfnames" "wgrep" "window-purpose" "winum" "writeroom-mode" "ws-butler"
+        ];
+        # Lo que nixpkgs no tiene. Spacemacs lo bajaría con quelpa: de GitHub (por su receta, a veces de un fork) o de
+        # su propio código (los paquetes «locales» de sus capas, que quelpa ni siquiera puede copiar del store). Aquí,
+        # construidos con melpaBuild: los de GitHub, fijados por rev y hash (los mismos que baja Spacemacs).
+        paquetesFuera = e:
+          let
+            paquete = pname: src: deps: e.melpaBuild {
+              inherit pname src;
+              version = "20261219";
+              packageRequires = map (d: e.${d}) deps;
+              ignoreCompilationError = true;
+            };
+            deGithub = pname: owner: repo: rev: hash: deps:
+              paquete pname (pkgs.fetchFromGitHub { inherit owner repo rev hash; }) deps;
+            local = pname: capa: deps: paquete pname "${spacemacs}/layers/${capa}/local/${pname}" deps;
+          in
+          [
+            (deGithub "avy-jump-helm-line" "sunlin7" "avy-jump-helm-line" "93a8c0039743a6fcf1f6a4eabe9736ed658b8da1"
+              "sha256-V+TZtG9oNhY3trjcrXv6l8eDR7UEQweK6onc1pV0jbQ=" [ "avy" "helm" ])
+            (deGithub "helm-ag" "smile13241324" "helm-ag" "8d61b22ad5b0fdc2715779bae0312305499bb643"
+              "sha256-KdJhnlmfhpFs+Ww4/COwtGGkSyNWvo0xux4d/83suxw=" [ "helm" ])
+            (deGithub "hide-comnt" "emacsmirror" "hide-comnt" "d1e94f5152f20b2dc7b0d42898c1db37e5be57a6"
+              "sha256-NGEYHuG83oqdi4fHzeL4/cgNV6jRCp7tdHJgfZJLUQA=" [ ])
+            (deGithub "term-cursor" "h0d" "term-cursor.el" "d6c9b46c6ad73875db4ce04cac335846f86fb7e7"
+              "sha256-pob9XWj1QSDyDGM7EuY75oHBPv1MRYZCa7WTfyRBAko=" [ ])
+            (deGithub "info+" "emacsmirror" "info-plus" "2ed7ba6df1a304ac2bffafcbcccf7cd646f69926"
+              "sha256-JSdce8iHgenlVNQ2EHqNi5GN5cg05djpUeeP53B8ljE=" [ ])
+            (deGithub "evil-escape" "smile13241324" "evil-escape" "ae3ead684c8334836a0c8c4bdd2f53f7c1403bf4"
+              "sha256-JUf70iwcyfcJygT4TF15HcZNhGfzj/QbJ9Rii5uPhUg=" [ "evil" ])
+            (deGithub "evil-iedit-state" "smile13241324" "evil-iedit-state" "a44bc05acb49708aba124129d0e941084e8e14b6"
+              "sha256-AuwsoJvD/F7/Cg6ufaq7wJa95s8Qj0HKvreDQhVEv/4=" [ "evil" "iedit" ])
+            (local "evil-evilified-state" "+distributions/spacemacs-bootstrap" [ "evil" "bind-map" ])
+            (local "holy-mode" "+distributions/spacemacs-bootstrap" [ "evil" ])
+            (local "hybrid-mode" "+distributions/spacemacs-bootstrap" [ "evil" ])
+            (local "evil-unimpaired" "+spacemacs/spacemacs-evil" [ "dash" "f" "evil" ])
+            (local "space-doc" "+spacemacs/spacemacs-org" [ ])
+            (local "spacemacs-purpose-popwin" "+spacemacs/spacemacs-purpose" [ "window-purpose" "popwin" ])
+            (local "spacemacs-whitespace-cleanup" "+spacemacs/spacemacs-editing" [ "ws-butler" ])
+          ];
+
         # Las fuentes del editor (JetBrains Mono y los iconos de la modeline) junto a las del sistema, sin instalar
         # nada: un fonts.conf que incluye el del sistema (si lo hay) y añade estas.
         fuentes = pkgs.writeText "fonts.conf" ''
@@ -139,7 +210,7 @@
           };
         });
 
-        editor = pkgs.writeShellScriptBin "editor" ''
+        editorSimple = pkgs.writeShellScriptBin "editor-simple" ''
           export PATH=${lib.makeBinPath [ ghcTidal pkgs.git ]}:$PATH
           export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
           cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 2
@@ -150,6 +221,39 @@
             exec ${emacs}/bin/emacs --batch -l "$init" -f estudio-comprobar
           fi
           exec ${emacs}/bin/emacs -q -l "$init" "$@"
+        '';
+
+        # Spacemacs: su código, del store (de solo lectura); lo que escribe (la caché, el elpa, que se queda vacío),
+        # en .data/spacemacs/ del proyecto (ESTUDIO_DATOS), con user-emacs-directory ahí: nunca en el HOME. La
+        # configuración, la de estudio/spacemacs.d del árbol de trabajo (SPACEMACSDIR) o, si no está, la del flake.
+        editor = pkgs.writeShellScriptBin "editor" ''
+          export PATH=${lib.makeBinPath [ ghcTidal pkgs.git pkgs.ripgrep pkgs.coreutils ]}:$PATH
+          export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
+          cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 2
+          dir=estudio
+          [ -f "$dir/spacemacs.d/init.el" ] || dir=${./estudio}
+          SPACEMACSDIR="$(cd "$dir/spacemacs.d" && pwd)/"
+          export SPACEMACSDIR
+          datos="''${ESTUDIO_DATOS:-.data/spacemacs}"
+          mkdir -p "$datos/emacs.d" || exit 2
+          datos="$(cd "$datos" && pwd)"
+          # Dos cargadores: Spacemacs se carga del store, con user-emacs-directory en .data.
+          for f in early-init init; do
+            printf ';; -*- lexical-binding: t -*-\n(setq user-emacs-directory "%s/emacs.d/")\n(load "%s/%s.el" nil t)\n' \
+              "$datos" "${spacemacs}" "$f" > "$datos/emacs.d/$f.el"
+          done
+          # Las notas de la versión de Spacemacs, ya vistas: la portada es la del estudio.
+          mkdir -p "$datos/emacs.d/.cache"
+          [ -f "$datos/emacs.d/.cache/spacemacs-buffer.el" ] ||
+            printf ';; -*- lexical-binding: t -*-\n(setq spacemacs-buffer--release-note-version "9999")\n' \
+              > "$datos/emacs.d/.cache/spacemacs-buffer.el"
+          if [ "''${1:-}" = --comprobar ]; then
+            exec ${emacsSpacemacs}/bin/emacs --batch -l "$datos/emacs.d/early-init.el" -l "$datos/emacs.d/init.el" \
+              -f estudio-spacemacs-comprobar
+          fi
+          # -q y los cargadores a mano, no --init-directory: con él, Emacs aún lee el ~/.emacs de quien lo abre (y
+          # entonces ni siquiera carga el nuestro).
+          exec ${emacsSpacemacs}/bin/emacs -q -l "$datos/emacs.d/early-init.el" -l "$datos/emacs.d/init.el" "$@"
         '';
       };
 
@@ -178,11 +282,12 @@
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
+          editor-simple = { type = "app"; program = "${e.editorSimple}/bin/editor-simple"; };
         });
 
       packages = paraCada (pkgs:
         let e = estudio pkgs; in {
-          inherit (e) superdirtArranque comprobar editor piano;
+          inherit (e) superdirtArranque comprobar editor editorSimple piano;
           default = e.superdirtArranque;
         });
 
@@ -195,10 +300,20 @@
             ${e.comprobar}/bin/comprobar
             touch $out
           '';
+          # El editor (Spacemacs con todas sus capas) arranca sin red: todo lo que usa lo da Nix, nada de ELPA.
+          editor = pkgs.runCommand "editor-spacemacs" { } ''
+            export HOME=$TMPDIR/casa XDG_CACHE_HOME=$TMPDIR/cache ESTUDIO_DATOS=$TMPDIR/datos
+            mkdir -p $HOME
+            cp -r ${self} proyecto && chmod -R u+w proyecto && cd proyecto
+            ${e.editor}/bin/editor --comprobar | tee $TMPDIR/salida
+            grep -q "editor: bajado de ELPA: nada" $TMPDIR/salida
+          grep -q "editor: sin instalar: nada" $TMPDIR/salida
+            cp $TMPDIR/salida $out
+          '';
           # El estudio entero se construye (SuperDirt, Dirt-Samples, sc3-plugins, el editor y las herramientas).
           estudio = pkgs.symlinkJoin {
             name = "estudio";
-            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.piano ];
+            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.editorSimple e.piano ];
           };
         });
 

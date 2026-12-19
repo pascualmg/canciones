@@ -35,20 +35,23 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     piano de cola), mixxx (mezclar los WAV), ffmpeg (medir y masterizar).
     PENDIENTE (19-dic): VMPK 0.9.2 no aparece en ALSA (no sale en `aconnect -i`), así que no se conecta
     solo a FluidSynth. FluidSynth sí arranca. Sospecha: su driver de salida por defecto no es ALSA.
-  - Lo que se toca sin reconstruir vive en `estudio/` (el arranque de SuperDirt, el `init.el` del
-    editor, los guiones). El flake solo depende de nixpkgs.
+  - Lo que se toca sin reconstruir vive en `estudio/` (el arranque de SuperDirt, la configuración
+    de los editores, los guiones). El flake solo depende de nixpkgs.
   - SuperDirt solo se levanta con `nix run .#dev` (el sistema ya no trae `superdirt-start` ni
     `superdirt-rec`). Ojo si alguien tiene otro SuperDirt suelto: los dos quieren el puerto 57120.
-- **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es un Emacs con el aire de Doom
-  (doom-one, doom-modeline, evil con `SPC` de líder, which-key) montado con Nix, con tidal-mode y
-  los `.el` de `herramientas/` cargados, sin la configuración de nadie (`estudio/init.el`).
-  Pensado para quien no ha visto Emacs: F5 toca la canción, F6 el bloque del cursor, F8 para y
-  F1 es la ayuda, en cualquier modo. Los `.tidal` se abren escribiendo (modo insert); Esc y `SPC`
-  abren el menú (`SPC m p/b/l/s/t`: tocar, bloque, línea, parar, arrancar Tidal); escribiendo,
-  `M-SPC`. `ESTUDIO_EVIL=0` quita evil. Sin fichero sale una bienvenida con las canciones y si el
-  estudio está levantado. Tidal arranca solo al abrir un `.tidal`. De tidal.el siguen `C-c C-c`
-  (una línea) y `C-c C-e` (el bloque, en un solo `:{ :}`). `nix run .#editor -- --comprobar`
-  dice qué carga y qué hace cada tecla.
+- **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es Spacemacs de verdad, fijado en
+  el flake, con la configuración del repo (`estudio/spacemacs.d/`: sus capas, la portada con las
+  canciones y una capa `estudio` propia) y todos sus paquetes desde Nix: no baja nada, no lee ni
+  escribe en el HOME de nadie (lo suyo va a `.data/spacemacs/`). Con tidal-mode y los `.el` de
+  `herramientas/` cargados. Pensado para quien no ha visto Emacs: F5 toca la canción, F6 el
+  bloque del cursor, F8 para y F1 es la ayuda, en cualquier modo. Los `.tidal` se abren
+  escribiendo (modo insert); Esc y `SPC` abren el menú de Spacemacs (`SPC m p/b/l/s/t`: tocar,
+  bloque, línea, parar, arrancar Tidal); escribiendo, `M-m`. `ESTUDIO_EVIL=0` lo pone en estilo
+  emacs. La portada lleva las canciones (con número) y si el estudio está levantado. Tidal
+  arranca solo al abrir un `.tidal`, y su ventana sale limpia. De tidal.el siguen `C-c C-c` (una
+  línea) y `C-c C-e` (el bloque, en un solo `:{ :}`). `nix run .#editor -- --comprobar` dice qué
+  carga, qué hace cada tecla y qué ha bajado (nada). El de repuesto, sin Spacemacs (un Emacs con
+  el aire de Doom, `estudio/init.el`): `nix run .#editor-simple`.
 - **Emacs (Doom) + tidal.el**: aquí se toca y aquí lo ve Pascual.
   - `herramientas/tidal-cecilio.el` añade `tocar-cancion` (`SPC m p`), que guarda el fichero
     y lo manda entero, y `parar-cancion` (`SPC m s`).
