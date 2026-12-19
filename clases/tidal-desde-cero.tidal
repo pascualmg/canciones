@@ -1,0 +1,51 @@
+-- Tidal desde cero: ejercicios para tocar linea a linea.
+-- En Emacs: cursor en una linea y C-c C-c. Para un bloque de varias lineas, C-c C-e.
+-- Silencio total: C-c C-h. Va en orden: cada ejercicio anade una idea.
+
+-- 1. Un bombo por ciclo (un ciclo = un compas)
+d1 $ s "bd"
+
+-- 2. Cuatro bombos: el pulso del techno
+d1 $ s "bd*4"
+
+-- 3. Bombo y caja que se alternan; ~ es silencio
+d1 $ s "bd sd bd sd"
+
+-- 4. Corchetes: meter varios golpes en el hueco de uno
+d1 $ s "bd [sd sd] bd [sd hh hh]"
+
+-- 5. Otro canal a la vez: charles en d2 (d1 sigue sonando)
+d2 $ s "hh*8" # gain 0.8
+
+-- 6. Angulos: una cosa distinta en cada ciclo
+d3 $ s "<cp ~ cp [cp cp]>"
+
+-- 7. Ritmo euclideo: 3 golpes repartidos en 8 huecos (el tresillo)
+d3 $ s "cp(3,8)"
+
+-- 8. Notas: n elige la nota (0 = do, 7 = sol, 12 = do de arriba)
+d4 $ n "0 4 7 12" # s "superpiano"
+
+-- 9. Escala: numeros = grados de la escala menor, no semitonos
+d4 $ n (scale "minor" "0 2 4 7") # s "superpiano"
+
+-- 10. Efectos con #: volumen, filtro, sala
+d4 $ n (scale "minor" "0 2 4 7") # s "superpiano" # room 0.6 # gain 1.2
+
+-- 11. Transformar: fast acelera, slow frena, rev da la vuelta
+d4 $ fast 2 $ n (scale "minor" "0 2 4 7") # s "superpiano"
+
+-- 12. every: cada 4 ciclos, al reves
+d4 $ every 4 rev $ n (scale "minor" "0 2 4 7") # s "superpiano"
+
+-- 13. Una lambda: (|+ n 12) es "sube una octava"; sometimesBy lo hace a veces
+d4 $ sometimesBy 0.3 (|+ n 12) $ n (scale "minor" "0 2 4 7") # s "superpiano"
+
+-- 14. off: un eco desplazado (3/16 de ciclo) y una quinta por encima
+d4 $ off (3/16) (|+ n 7) $ n (scale "minor" "0 2 4 7") # s "superpiano"
+
+-- 15. Callar un canal
+d2 silence
+
+-- 16. Callarlo todo
+hush
