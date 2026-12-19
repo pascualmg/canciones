@@ -11,7 +11,7 @@ let grados = "<0 -2 -4 -3 0 2 -1 -3>" :: Pattern Int
     seccion m = mask (m :: Pattern Bool)
 
 -- LATIDO de nervios (0-15)
-d1 $ seccion "<t!16 f!56>" $ fast "<1!8 2!8>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.3
+d1 $ seccion "<t!16 f!56>" $ fast "<1!8 2!8>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.1
 
 -- TIC TAC y RUIDO que sube (8-15)
 d2 $ seccion "<f!8 t!8 f!56>" $ stack [ s "rm*4" # gain 0.9
@@ -21,9 +21,9 @@ d2 $ seccion "<f!8 t!8 f!56>" $ stack [ s "rm*4" # gain 0.9
 d3 $ seccion "<f!16 t!16 f!32 t!8>" $ degradeBy 0.5 $ s "superstatic*16" # hpf 5000 # sustain 0.02 # pan rand # gain 0.8
 
 -- PIANO: arpegio (desde 16), gotas, melodia (desde 20)
-d4 $ seccion "<f!16 t!56>" $ escala (-3) "0 2 4 7 4 2" # s "superpiano" # velocity 0.45 # room 0.4 # size 0.8
-d5 $ seccion "<f!16 t!16 f!32 t!8>" $ degradeBy 0.6 $ n (toScale menor (segment 8 $ irand 8) + 21) # s "superpiano" # velocity 0.3 # room 0.5 # size 0.9
-d6 $ seccion "<f!20 t!52>" $ n "<[e6 ~ c6 ~] [a5 ~ c6 ~] [f5 a5 d6 ~] [e6 ~ b5 ~] [e6 ~ c6 a5] [g5 ~ e6 ~] [d6 ~ b5 g5] [e6 ~ ~ ~]>" # s "superpiano" # velocity 0.65 # room 0.4 # size 0.8
+d4 $ seccion "<f!16 t!56>" $ escala (-3) "0 2 4 7 4 2" # s "superpiano" # velocity 0.85 # gain 1.35 # room 0.4 # size 0.8
+d5 $ seccion "<f!16 t!16 f!32 t!8>" $ degradeBy 0.6 $ n (toScale menor (segment 8 $ irand 8) + 21) # s "superpiano" # velocity 0.6 # gain 1.25 # room 0.5 # size 0.9
+d6 $ seccion "<f!20 t!52>" $ n "<[e6 ~ c6 ~] [a5 ~ c6 ~] [f5 a5 d6 ~] [e6 ~ b5 ~] [e6 ~ c6 a5] [g5 ~ e6 ~] [d6 ~ b5 g5] [e6 ~ ~ ~]>" # s "superpiano" # velocity 1 # gain 1.45 # room 0.4 # size 0.8
 
 -- LA VIDA EXTRA mutante (32-63)
 d7 $ seccion "<f!32 t!32 f!8>" $ iter 4 $ off (3/16) (|+ n 7) $ sometimesBy 0.3 (|+ n 3) $ escala 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.1 # lpf (slow 4 $ range 900 5000 perlin) # delay 0.35 # delaytime 0.1875 # delayfb 0.45 # gain 0.75
@@ -34,7 +34,7 @@ d8 $ stack [ seccion "<f!39 t f!32>" $ n "[e7 g7]*2 [e7 g7]*2 [e7 g7]*4 [e7 g7 e
 
 -- REDOBLE (36-39) y CUERPO: bombo, sub, percusion (40-63)
 d9 $ seccion "<f!36 t!4 f!32>" $ s "sn*<4 8 16 32>" # gain 0.9
-d10 $ seccion "<f!40 t!24 f!8>" $ stack [ s "bd*4" # shape 0.3 # gain 1.1
+d10 $ seccion "<f!40 t!24 f!8>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95
   , escala (-27) "~ 0 0 0" # s "supersaw" # lpf 400 # sustain 0.12 # gain 0.9
   , degradeBy 0.25 $ s "[~ lt]*2, ~ cp, hh*8" # gain 0.85 ]
 
