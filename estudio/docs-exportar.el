@@ -9,6 +9,7 @@
       org-html-validation-link nil
       org-html-postamble nil
       org-html-inline-images t
+      org-html-htmlize-output-type nil
       org-html-doctype "html5"
       org-html-html5-fancy t
       org-html-head-include-scripts nil

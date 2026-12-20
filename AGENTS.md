@@ -69,6 +69,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   - `nix run .#check`: cada `.tidal` del repo evalúa en ghci **sin sonar** (Tidal sin destinos:
     no manda nada a SuperDirt). Dice la canción y la línea del primer error. Son los tests de las
     canciones, y van también en `nix flake check`.
+    Consulta cada capa en los compases de la cabecera (`-- N compases`; si no lo dice, solo los 128 primeros):
+    pon el total en la cabecera para que mire la canción entera.
   - `nix run .#test`: el estudio arranca contra un JACK de mentira (sin tarjeta de sonido) y toca
     una nota de superpiano en silencio. Si dice «not installed» o «instrument not found», falta algo.
   - `nix develop`: audacity (editar muestras), `piano` (piano virtual: VMPK + FluidSynth con un

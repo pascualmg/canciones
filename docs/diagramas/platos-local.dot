@@ -1,0 +1,20 @@
+// Dos platos en el mismo portátil: el estudio del plato a y el del plato b, mezclados con la mesa, sin red.
+digraph platos_local {
+  rankdir=LR; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ea", fontname="sans-serif", fontsize=11, color="#555555"];
+  edge [color="#555555", fontname="sans-serif", fontsize=9];
+  subgraph cluster_p {
+    label="Un portátil"; fontname="sans-serif"; style="rounded,dashed"; color="#999999";
+    estudio_a [label="Plato a\n(.#ide)"];
+    estudio_b [label="Plato b\n(ESTUDIO_PLATO=b .#ide)"];
+    lim_a [label="limitador", fillcolor="#d9ead3"];
+    lim_b [label="limitador-b", fillcolor="#d9ead3"];
+    mesa [label=".#mesa\nESTUDIO_MESA_B=limitador-b…", fillcolor="#fde9c8"];
+    altavoces [label="Altavoces", fillcolor="#e1e8f5"];
+  }
+  estudio_a -> lim_a;
+  estudio_b -> lim_b;
+  lim_a -> mesa [label="plato A"];
+  lim_b -> mesa [label="plato B"];
+  mesa -> altavoces;
+}

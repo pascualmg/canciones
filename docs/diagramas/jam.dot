@@ -1,0 +1,19 @@
+// El jam: el bucle de pedir, cambiar y oír, sin parar la música; y la grabación, desde el primer bombo.
+digraph jam {
+  rankdir=TB; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ea", fontname="sans-serif", fontsize=11, color="#555555"];
+  edge [color="#555555", fontname="sans-serif", fontsize=9];
+  humano [label="Tú, currando\n(escuchas de fondo)", fillcolor="#fde9c8"];
+  agente [label="El agente\n(skill jam)"];
+  cambio [label=".data/jam-cambio.tidal\n(solo lo que cambia)"];
+  tidal [label="Tidal\n(entra en el siguiente compás)"];
+  suena [label="Suena\n(sin cortes)", fillcolor="#e1e8f5"];
+  rec [label=".#rec\n(desde el primer bombo)", fillcolor="#d9ead3"];
+  publicar [label="publicar-sesion\n(máster, código y post)", fillcolor="#d9ead3"];
+  humano -> agente [label="«más oscuro»\n«quita el bajo»"];
+  agente -> cambio [label="lo escribe"];
+  cambio -> tidal [label=".#tocar"];
+  tidal -> suena;
+  suena -> humano [label="escuchas", style=dashed, constraint=false];
+  suena -> rec -> publicar [label="al acabar"];
+}

@@ -2,8 +2,9 @@
 # comprobar.sh [CANCIÓN.tidal...]: cada canción evalúa en ghci, sin sonar. Son los tests de las canciones.
 #
 # Por canción: arranca Tidal en silencio (silencio.ghci: sin destinos, no manda nada a SuperDirt), le manda la
-# canción sentencia a sentencia (trocear.awk) y al final consulta 128 ciclos de cada capa, para que salga también un
-# error que Tidal solo ve al tocar. Sin argumentos, todas las .tidal del proyecto (las que git conoce).
+# canción sentencia a sentencia (trocear.awk) y al final consulta cada capa en los compases que dice su cabecera
+# («-- N compases»; si no, 128), para que salga también un error que Tidal solo ve al tocar.
+# Sin argumentos, todas las .tidal del proyecto (las que git conoce).
 # Antes, las muestras: cada carpeta de samples/ con su origen y su licencia en samples/README.org (muestras()).
 # Sale con 0 si todas evalúan, 1 si alguna no (dice la canción, la línea y el error) o si no hay ninguna, y 2 si
 # falta algo del estudio.
@@ -25,11 +26,12 @@ else
 fi
 [ "${#canciones[@]}" -gt 0 ] || { echo "check: no hay ninguna canción .tidal que comprobar" >&2; exit 1; }
 
-# Fuerza cada capa (con el «all» global aplicado) en 128 ciclos: show recorre todos los eventos y sus valores.
+# Fuerza cada capa (con el «all» global aplicado) en N ciclos (los compases de la cabecera, «-- N compases»; si no lo
+# dice, 128): show recorre todos los eventos y sus valores. @@N se cambia por el número de cada canción.
 fuerza=':{
 do { pm <- EstudioM.readMVar (EstudioT.sPMapMV tidalInst)
    ; f <- EstudioM.readMVar (EstudioT.sGlobalFMV tidalInst)
-   ; let n = sum [ length (show (queryArc (f (EstudioT.psPattern ps)) (Arc 0 128))) | ps <- EstudioMapa.elems pm ]
+   ; let n = sum [ length (show (queryArc (f (EstudioT.psPattern ps)) (Arc 0 @@N))) | ps <- EstudioMapa.elems pm ]
    ; n `seq` putStrLn ("@@capas " ++ show (EstudioMapa.size pm)) }
 :}'
 
@@ -67,14 +69,16 @@ rc=0
 muestras || rc=1
 for c in "${canciones[@]}"; do
   if [ ! -f "$c" ]; then echo "check: $c: no existe"; rc=1; continue; fi
+  compases=$(awk -f "$ESTUDIO_CABECERA" "$c" | awk '$1 == "total" { print $2 }')
+  case $compases in ''|*[!0-9]*|0) compases=128 ;; esac
   salida=$({
     cat "$ESTUDIO_SILENCIO"
     awk -v marcas=1 -f "$ESTUDIO_TROCEAR" "$c"
     echo 'putStrLn "@@linea fin"'
-    printf '%s\n' "$fuerza"
+    printf '%s\n' "${fuerza//@@N/$compases}"
   } | "$ESTUDIO_GHCI" -v0 -ignore-dot-ghci 2>&1)
   # El informe: la línea de la última marca antes de cada error, y el error con sus líneas de debajo.
-  awk -v c="$c" '
+  awk -v c="$c" -v compases="$compases" '
     /^@@linea / { linea = $2; next }
     /^@@capas / { capas = $2; fin = 1; next }
     /: error/ || /^\*\*\* Exception/ || /^<interactive>.*[Ee]rror/ {
@@ -90,7 +94,7 @@ for c in "${canciones[@]}"; do
         for (i = n - 7; i <= n; i++) if (i > 0) print "    " ultimas[i % 8]
         exit 1
       }
-      print "check: " c ": evalúa (" capas (capas == 1 ? " capa)" : " capas)")
+      print "check: " c ": evalúa (" capas (capas == 1 ? " capa" : " capas") ", " compases " compases)"
     }' <<< "$salida" || rc=1
 done
 exit "$rc"

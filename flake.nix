@@ -208,6 +208,7 @@
           ESTUDIO_GHCI = "${ghcTidal}/bin/ghci";
           ESTUDIO_SILENCIO = ./estudio/silencio.ghci;
           ESTUDIO_TROCEAR = ./estudio/trocear.awk;
+          ESTUDIO_CABECERA = ./estudio/cabecera.awk;
         };
         prueba = guion "prueba" ./estudio/test.sh
           [ superdirtArranque rack grabar grabarCancion compas pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo
@@ -467,11 +468,27 @@
 
       checks = paraCada (pkgs:
         let e = estudio pkgs; in {
+          # .#check consulta los compases que dice la cabecera («-- N compases»), no 128 fijos: un error que solo sale
+          # en el compás 150 lo pilla en una canción de 200 compases; y sin ese número en la cabecera, 128.
+          check-compases = pkgs.runCommand "check-compases" { } ''
+            export HOME=$TMPDIR
+            capa='d1 $ whenmod 200 150 (const (s (error "tarde"))) $ s "bd"'
+            printf '%s\n' '-- 200 compases: larga' "" "$capa" > larga.tidal
+            printf '%s\n' '-- Sin el total' "" "$capa" > suelta.tidal
+            if ${e.comprobar}/bin/comprobar larga.tidal > larga.log 2>&1; then
+              cat larga.log; echo "check-compases: con «200 compases» no ve el error del compás 150"; exit 1
+            fi
+            grep -q 'tarde' larga.log || { cat larga.log; echo "check-compases: el fallo no es el del compás 150"; exit 1; }
+            ${e.comprobar}/bin/comprobar suelta.tidal > suelta.log 2>&1 || { cat suelta.log; echo "check-compases: sin total no son 128"; exit 1; }
+            grep -q '128 compases' suelta.log || { cat suelta.log; echo "check-compases: no dice cuántos compases mira"; exit 1; }
+            echo "check-compases: mira los compases de la cabecera (200: ve el error del 150) y, sin total, 128"
+            touch $out
+          '';
           # La documentación al día con el flake: cada app (de una sola fuente, attrNames de las apps) tiene su
           # entrada en la referencia y ninguna sobra; los enlaces internos y los diagramas existen; y el HTML sale.
           docs = pkgs.runCommand "docs" { } ''
             ${pkgs.bash}/bin/bash ${./estudio/docs-comprobar.sh} ${./docs} ${lib.escapeShellArgs (builtins.attrNames self.apps.${pkgs.stdenv.hostPlatform.system})}
-            for f in index.html diagramas/mapa.svg diagramas/platos.svg diagramas/flujo.svg; do
+            for f in index.html diagramas/mapa.svg diagramas/platos.svg diagramas/flujo.svg diagramas/jam.svg diagramas/platos-local.svg; do
               [ -s ${e.docsHtml}/$f ] || { echo "docs: el HTML no trae $f"; exit 1; }
             done
             ${pkgs.gnugrep}/bin/grep -q 'src="diagramas/mapa.svg"' ${e.docsHtml}/index.html || { echo "docs: el HTML no enseña el mapa"; exit 1; }

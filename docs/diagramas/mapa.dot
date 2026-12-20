@@ -8,7 +8,7 @@ digraph mapa {
   tidal [label="Tidal\n(el patrón, compás a compás)"];
   superdirt [label="SuperDirt\n(SuperCollider)"];
   subgraph cluster_rack {
-    label="El rack (Carla)"; fontname="sans-serif"; fontsize=11; style="rounded,dashed"; color="#999999";
+    label="El rack (Carla)"; labelloc=t; labeljust=l; fontname="sans-serif"; fontsize=11; style="rounded,dashed"; color="#999999";
     surge [label="4 capas de Surge XT\narpegio · bajo · colchon · melodia"];
     comp [label="Compresores\n(el bombo los empuja)"];
     gm [label="Capas General MIDI\n(FluidSynth: guitarras…)"];
@@ -25,8 +25,8 @@ digraph mapa {
   tidal -> superdirt [label="OSC"];
   superdirt -> surge [label="MIDI"];
   superdirt -> gm [label="MIDI"];
-  superdirt -> eq [label="muestras\n(bd, hh…)"];
-  superdirt -> comp [label="bombo\n(orbit 1)", style=dashed];
+  superdirt -> eq [label="muestras y bombo\n(bd, hh, sn…)"];
+  superdirt -> comp [label="sidechain: el bombo\n(orbit 1) aprieta", style=dashed];
   surge -> comp -> eq;
   comp -> sala -> eq;
   gm -> eq; gm -> sala;
