@@ -166,6 +166,20 @@
                  (lambda (d) (not (string-prefix-p "." (file-name-nondirectory d))))))
         #'string<))
 
+(defun estudio-instrumentos ()
+  "Las capas de Surge XT del estudio: una lista de (NOMBRE . PATCH), del fichero instrumentos del proyecto (en la
+raíz) o, si no tiene, del de estudio/."
+  (let ((f (seq-find #'file-exists-p
+                     (list (expand-file-name "instrumentos" estudio-raiz)
+                           (expand-file-name "estudio/instrumentos" estudio-raiz)))))
+    (when f
+      (with-temp-buffer
+        (insert-file-contents f)
+        (let (capas)
+          (while (re-search-forward "^capa[ \t]+\\([^ \t\n]+\\)[ \t]+\\(.+?\\)[ \t]*$" nil t)
+            (push (cons (match-string 1) (match-string 2)) capas))
+          (nreverse capas))))))
+
 (defun estudio-levantado-p ()
   "Si el estudio («nix run .#dev») está levantado: su panel responde en .data/process-compose.sock."
   (let ((sock (expand-file-name ".data/process-compose.sock" estudio-raiz)))

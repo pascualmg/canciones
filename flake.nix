@@ -177,17 +177,36 @@
         superdirtArranque = guion "superdirt-arranque" ./estudio/superdirt.sh [ sc pkgs.pipewire.jack ] {
           ESTUDIO_SCLANG_CONF = sclangConf;
           ESTUDIO_ARRANQUE = arranque;
+          ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
         };
+
+        # El rack: Carla sin ventana, por JACK, con las capas de Surge XT y la mezcla (LSP y Dragonfly), en LV2.
+        # Dragonfly sale como roto en ARM en nixpkgs, pero compila y suena en aarch64-linux.
+        dragonfly = pkgs.dragonfly-reverb.overrideAttrs (o: { meta = o.meta // { badPlatforms = [ ]; }; });
+        plugins = [ pkgs.surge-xt pkgs.lsp-plugins dragonfly ];
+        rack = guion "rack" ./estudio/rack.sh
+          [ pkgs.carla pkgs.pipewire.jack pkgs.jack-example-tools pkgs.liblo pkgs.pulseaudio pkgs.jq pkgs.gawk pkgs.lilv
+            pkgs.gnugrep pkgs.gnused ]
+          {
+            ESTUDIO_SURGE_PATCHES = "${pkgs.surge-xt}/share/surge-xt/patches_factory";
+            ESTUDIO_RACK = ./estudio/rack;
+            ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
+            LV2_PATH = lib.concatMapStringsSep ":" (p: "${p}/lib/lv2") plugins;
+          };
         comprobar = guion "comprobar" ./estudio/comprobar.sh [ pkgs.gawk pkgs.findutils pkgs.gnused ] {
           ESTUDIO_GHCI = "${ghcTidal}/bin/ghci";
           ESTUDIO_SILENCIO = ./estudio/silencio.ghci;
           ESTUDIO_TROCEAR = ./estudio/trocear.awk;
         };
-        prueba = guion "prueba" ./estudio/test.sh [ superdirtArranque pkgs.jack2 pkgs.gnugrep pkgs.util-linux ] {
-          ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
-        };
+        prueba = guion "prueba" ./estudio/test.sh
+          [ superdirtArranque rack grabar pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo pkgs.sox pkgs.gawk
+            pkgs.gnugrep pkgs.util-linux ]
+          {
+            ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
+            ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
+          };
         tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
-        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pulseaudio ] { };
+        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
         piano = guion "piano" ./estudio/piano.sh [ pkgs.fluidsynth pkgs.vmpk pkgs.alsa-utils ] {
           ESTUDIO_SOUNDFONT = "${pkgs.soundfont-ydp-grand}/share/soundfonts/YDP-GrandPiano.sf2";
         };
@@ -205,6 +224,16 @@
               command = "touch .data/tidal.in && ${pkgs.coreutils}/bin/tail -n0 -F .data/tidal.in"
                 + " | ${ghcTidal}/bin/ghci -ignore-dot-ghci -ghci-script ${bootTidal}";
               depends_on.superdirt.condition = "process_started";
+              availability.restart = "on_failure";
+            };
+            carla = {
+              command = "${rack}/bin/rack carla";
+              availability.restart = "on_failure";
+            };
+            cables = {
+              command = "${rack}/bin/rack cables";
+              depends_on.superdirt.condition = "process_started";
+              depends_on.carla.condition = "process_started";
               availability.restart = "on_failure";
             };
           };
@@ -272,7 +301,8 @@
         let e = estudio pkgs; in {
           dev = enLaRaiz pkgs "dev" ''
             mkdir -p .data
-            echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}) y tidal (lee .data/tidal.in: nix run .#tocar)" >&2
+            echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}), tidal (lee .data/tidal.in: nix run .#tocar)," >&2
+            echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack) y cables (JACK)" >&2
             echo "dev: el registro del panel, en .data/process-compose.log; salir con Ctrl+C" >&2
             exec ${pkgs.process-compose}/bin/process-compose up -f ${e.panel} \
               -U -u .data/process-compose.sock -L .data/process-compose.log "$@"
@@ -283,11 +313,16 @@
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
           editor-simple = { type = "app"; program = "${e.editorSimple}/bin/editor-simple"; };
+          # La ventana de Carla con el rack que suena; con -- --comprobar, qué plugins, capas y patches tiene.
+          rack = enLaRaiz pkgs "rack" ''
+            if [ "''${1:-}" = --comprobar ]; then exec ${e.rack}/bin/rack comprobar; fi
+            exec ${e.rack}/bin/rack ver
+          '';
         });
 
       packages = paraCada (pkgs:
         let e = estudio pkgs; in {
-          inherit (e) superdirtArranque comprobar editor editorSimple piano;
+          inherit (e) superdirtArranque comprobar editor editorSimple piano rack;
           default = e.superdirtArranque;
         });
 
@@ -307,13 +342,18 @@
             cp -r ${self} proyecto && chmod -R u+w proyecto && cd proyecto
             ${e.editor}/bin/editor --comprobar | tee $TMPDIR/salida
             grep -q "editor: bajado de ELPA: nada" $TMPDIR/salida
-          grep -q "editor: sin instalar: nada" $TMPDIR/salida
+            grep -q "editor: sin instalar: nada" $TMPDIR/salida
             cp $TMPDIR/salida $out
+          '';
+          # El rack tiene sus plugins, sus capas tienen su patch y los cables nombran plugins del rack (sin sonar).
+          rack = pkgs.runCommand "rack" { } ''
+            cd ${self}
+            ${e.rack}/bin/rack comprobar | tee $out
           '';
           # El estudio entero se construye (SuperDirt, Dirt-Samples, sc3-plugins, el editor y las herramientas).
           estudio = pkgs.symlinkJoin {
             name = "estudio";
-            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.editorSimple e.piano ];
+            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.editorSimple e.piano e.rack ];
           };
         });
 

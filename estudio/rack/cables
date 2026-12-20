@@ -1,0 +1,54 @@
+# Los cables del estudio por JACK: «origen -> destino», uno por línea. Lo que sale de un origen de esta tabla va
+# solo a donde dice la tabla (sus otros cables se quitan), y solo cuando existen todos sus destinos: sin el rack,
+# SuperDirt sigue sonando por los altavoces. midi:outN es el puerto MIDI N de SuperDirt (la capa N de instrumentos);
+# salida:1 y salida:2, los altavoces (la salida por defecto). Los nombres de los plugins, los de rack/rack.carxp.
+
+# Tidal -> SuperDirt -> MIDI -> cada capa de Surge XT.
+midi:out0 -> arpegio:events-in
+midi:out1 -> bajo:events-in
+midi:out2 -> colchon:events-in
+midi:out3 -> melodia:events-in
+
+# Cada capa, a su compresor; el bombo (orbit 1 de SuperDirt, out_3 y out_4) los empuja por el sidechain.
+arpegio:Audio Out 1 -> comp-arpegio:Input L
+arpegio:Audio Out 2 -> comp-arpegio:Input R
+bajo:Audio Out 1 -> comp-bajo:Input L
+bajo:Audio Out 2 -> comp-bajo:Input R
+colchon:Audio Out 1 -> comp-colchon:Input L
+colchon:Audio Out 2 -> comp-colchon:Input R
+melodia:Audio Out 1 -> comp-melodia:Input L
+melodia:Audio Out 2 -> comp-melodia:Input R
+SuperCollider:out_3 -> comp-arpegio:Sidechain input Left
+SuperCollider:out_4 -> comp-arpegio:Sidechain input Right
+SuperCollider:out_3 -> comp-bajo:Sidechain input Left
+SuperCollider:out_4 -> comp-bajo:Sidechain input Right
+SuperCollider:out_3 -> comp-colchon:Sidechain input Left
+SuperCollider:out_4 -> comp-colchon:Sidechain input Right
+SuperCollider:out_3 -> comp-melodia:Sidechain input Left
+SuperCollider:out_4 -> comp-melodia:Sidechain input Right
+
+# La mezcla: todo al EQ (JACK suma lo que llega a un mismo puerto); el colchon y el melodia, también a la sala.
+comp-arpegio:Output L -> eq:Input L
+comp-arpegio:Output R -> eq:Input R
+comp-bajo:Output L -> eq:Input L
+comp-bajo:Output R -> eq:Input R
+comp-colchon:Output L -> eq:Input L
+comp-colchon:Output R -> eq:Input R
+comp-melodia:Output L -> eq:Input L
+comp-melodia:Output R -> eq:Input R
+comp-colchon:Output L -> sala:Audio Input 1
+comp-colchon:Output R -> sala:Audio Input 2
+comp-melodia:Output L -> sala:Audio Input 1
+comp-melodia:Output R -> sala:Audio Input 2
+sala:Audio Output 1 -> eq:Input L
+sala:Audio Output 2 -> eq:Input R
+SuperCollider:out_1 -> eq:Input L
+SuperCollider:out_3 -> eq:Input L
+SuperCollider:out_2 -> eq:Input R
+SuperCollider:out_4 -> eq:Input R
+
+# El máster: EQ, limitador y a los altavoces.
+eq:Output L -> limitador:Input L
+eq:Output R -> limitador:Input R
+limitador:Output L -> salida:1
+limitador:Output R -> salida:2

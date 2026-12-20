@@ -1,0 +1,17 @@
+# Los instrumentos del estudio: las capas de Surge XT y sus patches. Un proyecto puede tener el suyo en la raíz
+# (instrumentos), que manda sobre este.
+#
+#   capa NOMBRE PATCH   una capa: en Tidal, s "NOMBRE" (o s "surge" # midichan N, N = su orden desde 0); arranca con
+#                       PATCH, un patch de fábrica de Surge XT (Categoría/Nombre, sin .fxp)
+#   patch PATCH         un patch más para elegir desde Tidal con # progNum N
+#
+# Los números de # progNum: los patches de las capas, en su orden (0, 1, 2, 3), y luego los de «patch».
+capa arpegio  Plucks/Nice Pluck 2
+capa bajo     Basses/FM Bass 2
+capa colchon    Pads/MKS-70 Warm Pad
+capa melodia  Leads/Classic Lead 1
+patch Keys/DX EP
+patch Plucks/Bell 1
+patch Basses/Rubber Bass
+patch Pads/Ghost Pad
+patch Leads/Fuji

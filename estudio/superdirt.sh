@@ -15,6 +15,8 @@ estado="${ESTUDIO_ESTADO:-$PWD/.data/supercollider}"
 mkdir -p "$estado/config" "$estado/datos"
 export XDG_CONFIG_HOME="$estado/config" XDG_DATA_HOME="$estado/datos"
 export ESTUDIO_MUESTRAS="${ESTUDIO_MUESTRAS:-$PWD/samples}"
+# Las capas de Surge XT: las del proyecto (instrumentos en la raíz) o las de la semilla.
+[ ! -f instrumentos ] || export ESTUDIO_INSTRUMENTOS="$PWD/instrumentos"
 
 case "${ESTUDIO_AUDIO:-pw-jack}" in
   pw-jack) exec pw-jack sclang -l "$ESTUDIO_SCLANG_CONF" "$ESTUDIO_ARRANQUE" ;;

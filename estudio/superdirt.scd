@@ -6,6 +6,11 @@
 //   ESTUDIO_MUESTRAS         la carpeta de muestras del proyecto: <carpeta>/<nombre>/*.wav (samples/ del proyecto)
 //   ESTUDIO_COMPROBAR        si existe: toca una nota de superpiano (MdaPiano, de sc3-plugins), dice
 //                            «estudio: comprobado» y sale. Es nix run .#test.
+//   ESTUDIO_INSTRUMENTOS     el fichero de instrumentos (las capas de Surge XT): cada capa, un puerto MIDI (outN) y un
+//                            instrumento de SuperDirt con su nombre; y «surge», que elige el puerto por # midichan.
+//
+// Las salidas: la orbit 0 y las demás, a los canales 1-2; la orbit 1 (el bombo), a los 3-4, que el rack lleva también
+// al sidechain de los compresores.
 (
 var puerto = ("ESTUDIO_PUERTO".getenv ? "57120").asInteger;
 var puertoScsynth = ("ESTUDIO_PUERTO_SCSYNTH".getenv ? "57110").asInteger;
@@ -21,7 +26,7 @@ s.options.ugenPluginsPath = ["@plugins@"];
 s.options.numBuffers = 1024 * 256;
 s.options.memSize = 8192 * 32;
 s.options.maxNodes = 1024 * 32;
-s.options.numOutputBusChannels = 2;
+s.options.numOutputBusChannels = 4;
 s.options.numInputBusChannels = 2;
 s.latency = 0.3;
 s.waitForBoot {
@@ -32,7 +37,22 @@ s.waitForBoot {
     ("estudio: muestras del proyecto: " ++ PathName(muestras).folders.collect(_.folderName).join(" ")).postln;
   };
   s.sync;
-  ~dirt.start(puerto, 0 ! 12);
+  ~dirt.start(puerto, [0, 2] ++ (0 ! 10));
+  // Las capas de Surge XT, por MIDI (ALSA): un puerto por capa. Sin ALSA (un contenedor), sin capas.
+  if(File.exists("/dev/snd/seq") and: { "ESTUDIO_INSTRUMENTOS".getenv.notNil }) {
+    var capas = File.readAllString("ESTUDIO_INSTRUMENTOS".getenv).split($\n)
+      .collect { |l| l.split($ ).reject(_.isEmpty) }
+      .select { |w| w.size > 2 and: { w[0] == "capa" } }
+      .collect { |w| w[1].asSymbol };
+    var salidas;
+    MIDIClient.init(0, capas.size.max(1), verbose: false);
+    salidas = capas.collect { |c, i| MIDIOut(i).latency_(0) };
+    capas.do { |c, i| ~dirt.soundLibrary.addMIDI(c, salidas[i]) };
+    ~dirt.soundLibrary.addMIDI(\surge, salidas[0], (midiout: { salidas.clipAt(~midichan ? 0) }));
+    // El patch de arranque de cada capa: lo pide el rack (rack.sh cables) al conectarla.
+    OSCdef(\estudioPrograma, { |m| salidas[m[1]] !? { |o| o.program(0, m[2]) } }, '/estudio/programa');
+    ("estudio: instrumentos por MIDI: " ++ capas.join(" ") ++ " (y surge, con # midichan)").postln;
+  };
   ("SuperDirt listo en " ++ puerto).postln;
   if(comprobar) {
     fork {

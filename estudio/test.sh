@@ -75,7 +75,7 @@ grep -q "FAILURE IN SERVER" "$tmp/superdirt.log" && fallos+=("scsynth ha fallado
 [ -z "$cortado" ] || fallos+=("cortado: $cortado")
 [ "$rc" -eq 0 ] || fallos+=("sclang ha salido con $rc")
 
-grep -E "SuperDirt listo|estudio: comprobado|estudio: muestras|JackDriver|not installed|FAILURE|ERROR" "$tmp/superdirt.log"
+grep -E "SuperDirt listo|estudio: comprobado|estudio: muestras|estudio: instrumentos|JackDriver|not installed|FAILURE|ERROR" "$tmp/superdirt.log"
 if [ "${#fallos[@]}" -gt 0 ]; then
   printf 'test: %s\n' "${fallos[@]}"
   echo "test: el registro entero:"
@@ -83,3 +83,87 @@ if [ "${#fallos[@]}" -gt 0 ]; then
   exit 1
 fi
 echo "test: el estudio arranca (SuperDirt, Dirt-Samples, sc3-plugins), sin sonar"
+
+# El rack: SuperDirt otra vez (ahora se queda), el puente de ALSA a JACK para el MIDI (lo que en un escritorio hace
+# PipeWire), Carla con el rack y los cables. Se toca una nota por capa como lo haría Tidal (/dirt/play) y se graba la
+# salida del limitador: si no es silencio, la capa suena.
+unset ESTUDIO_COMPROBAR
+export ESTUDIO_ESTADO_RACK="$tmp/rack" ESTUDIO_PUERTO_RACK="${ESTUDIO_PUERTO_RACK_PRUEBA:-22762}" ESTUDIO_SALIDA="^system:playback_[12]$" ESTUDIO_CABLES_CADA=1
+a2jmidid -j "$JACK_DEFAULT_SERVER" -e >"$tmp/a2j.log" 2>&1 &
+a2j_pid=$!
+setsid superdirt-arranque >"$tmp/superdirt2.log" 2>&1 &
+sclang_pid=$!
+setsid rack carla >"$tmp/carla.log" 2>&1 &
+carla_pid=$!
+setsid rack cables >"$tmp/cables.log" 2>&1 &
+cables_pid=$!
+limpia_rack() {
+  for p in "$cables_pid" "$carla_pid" "$sclang_pid"; do kill -- "-$p" 2>/dev/null; done
+  kill "$a2j_pid" 2>/dev/null
+  sleep 1
+  limpia
+}
+trap limpia_rack EXIT
+limite=$((SECONDS + ${ESTUDIO_TIEMPO_PRUEBA:-300}))
+until grep -q "rack: cables listos" "$tmp/cables.log" 2>/dev/null; do
+  if [ "$SECONDS" -ge "$limite" ] || ! kill -0 "$carla_pid" 2>/dev/null; then
+    echo "test: el rack no llega a tener sus cables:"
+    tail -n 20 "$tmp/carla.log" "$tmp/cables.log" "$tmp/superdirt2.log" "$tmp/a2j.log"
+    exit 1
+  fi
+  sleep 1
+done
+sleep 2
+grep -E "estudio: instrumentos|rack: " "$tmp/superdirt2.log" "$tmp/carla.log" "$tmp/cables.log" | sed 's|^[^:]*/||'
+mal=0
+inst=instrumentos; [ -f "$inst" ] || inst="$ESTUDIO_INSTRUMENTOS"
+for capa in $(awk '$1 == "capa" { print $2 }' "$inst"); do
+  wav="$tmp/$capa.wav"
+  jack_rec -f "$wav" -d 2.5 limitador:"Output L" limitador:"Output R" >/dev/null 2>&1 &
+  rec_pid=$!
+  sleep 0.3
+  oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s "$capa" cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+  wait "$rec_pid"
+  pico=$(sox "$wav" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 }')
+  if awk -v p="${pico:-0}" 'BEGIN { exit !(p > 0.01) }'; then
+    echo "test: el rack suena con $capa (pico $pico)"
+  else
+    echo "test: el rack NO suena con $capa (pico ${pico:-?})"; mal=1
+  fi
+done
+[ "$mal" -eq 0 ] || { tail -n 30 "$tmp/carla.log" "$tmp/cables.log"; exit 1; }
+echo "test: el rack suena por MIDI desde SuperDirt (Carla, Surge XT y la mezcla), sin sonar"
+
+# .#rec: graba la salida del estudio (el limitador) en estéreo; nunca una entrada de captura (el micro), ni antes de
+# empezar ni si se la enchufan mientras graba.
+wav="$tmp/rec.wav"
+setsid grabar "$wav" >"$tmp/rec.log" 2>&1 &
+g=$!
+sleep 1
+oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+sleep 2.5
+kill -INT -- "-$g"
+wait "$g"; rc=$?
+if [ "$rc" -eq 0 ] && grep -q "grabado en estéreo" "$tmp/rec.log" && sox "$wav" -n stat >/dev/null 2>&1; then
+  echo "test: rec graba la salida del estudio en estéreo ($(grep -o "L pico.*" "$tmp/rec.log"))"
+else
+  echo "test: rec NO graba bien la salida del estudio (sale con $rc):"; cat "$tmp/rec.log"; exit 1
+fi
+ESTUDIO_REC_PUERTOS="system:capture_1,system:capture_2" grabar "$tmp/micro.wav" >"$tmp/rec2.log" 2>&1; rc=$?
+if [ "$rc" -eq 1 ] && grep -q "entrada de captura" "$tmp/rec2.log" && [ ! -e "$tmp/micro.wav" ]; then
+  echo "test: rec se niega a grabar una entrada de captura"
+else
+  echo "test: rec graba una entrada de captura (sale con $rc):"; cat "$tmp/rec2.log"; exit 1
+fi
+setsid env ESTUDIO_REC_VIGILA=8 grabar "$tmp/colado.wav" >"$tmp/rec3.log" 2>&1 &
+g=$!
+for _ in $(seq 50); do jack_lsp | grep -q "^jackrec" && break; sleep 0.1; done
+sleep 0.5
+jack_connect system:capture_1 "$(jack_lsp | grep -m1 "^jackrec[^:]*:input1$")"
+wait "$g"; rc=$?
+if [ "$rc" -eq 1 ] && grep -q "le llega «system:capture_1»" "$tmp/rec3.log" && [ ! -e "$tmp/colado.wav" ]; then
+  echo "test: rec para y borra si le enchufan una entrada de captura mientras graba"
+else
+  echo "test: rec sigue grabando con una entrada de captura enchufada (sale con $rc):"; cat "$tmp/rec3.log"
+  kill -INT -- "-$g" 2>/dev/null; exit 1
+fi

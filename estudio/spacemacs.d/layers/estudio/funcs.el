@@ -76,6 +76,17 @@ Pulsa q para cerrar esta ayuda."
                       ": para que suene, en otra terminal: nix run .#dev")))
     (insert spacemacs-buffer-list-separator)
     (insert (spacemacs-buffer||propertize-heading
+             (estudio-spacemacs--icono "nf-md-piano" "") "Instrumentos:" "i"))
+    (let ((i 0))
+      (dolist (c (estudio-instrumentos))
+        (insert "\n      " (propertize (format "%-9s" (car c)) 'face 'font-lock-function-name-face)
+                (propertize (format "%-30s" (format "s \"%s\" (midichan %d)" (car c) i)) 'face 'font-lock-string-face)
+                (cdr c))
+        (setq i (1+ i))))
+    (insert "\n      " (propertize "otro patch: # progNum N (la lista: nix run .#rack -- --comprobar); el rack a la vista: nix run .#rack"
+                                  'face 'shadow))
+    (insert spacemacs-buffer-list-separator)
+    (insert (spacemacs-buffer||propertize-heading
              (estudio-spacemacs--icono "nf-md-keyboard" "") "Teclas:" "t"))
     (dolist (k '(("F5" . "tocar la canción entera") ("F6" . "tocar el bloque del cursor")
                  ("F8" . "parar todo") ("F1" . "ayuda")
@@ -143,6 +154,9 @@ ha bajado de ELPA (nada: lo da Nix). Sale con 1 si algo no ha cargado."
       (dolist (c (estudio-canciones))
         (when (string-match-p (regexp-quote c) texto)
           (princ (format "editor: bienvenida (portada): %s\n" c))))
+      (dolist (c (estudio-instrumentos))
+        (when (string-match-p (regexp-quote (cdr c)) texto)
+          (princ (format "editor: bienvenida (portada): instrumento %s %s\n" (car c) (cdr c)))))
       (princ (format "editor: bienvenida (portada): estudio %s\n"
                      (if (string-match-p "● levantado" texto) "levantado" "apagado"))))
     ;; Lo que usan las capas y no está instalado (sin red, Spacemacs no puede bajarlo): debe ser nada.

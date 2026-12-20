@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# rack.sh ORDEN: el rack del estudio (Carla con las capas de Surge XT y la mezcla, por JACK).
+#
+#   carla        arranca Carla sin ventana con rack/rack.carxp (un proyecto puede tener el suyo: rack.carxp en la raíz) y
+#                deja a Surge XT los patches de instrumentos como programas MIDI (Program Change 0, 1, 2…)
+#   cables       hace los cables de rack/cables y los mantiene (si algo se reinicia, los vuelve a hacer); al conectar
+#                una capa, le manda su patch de arranque por SuperDirt
+#   ver          la ventana de Carla con el rack que está sonando (carla-control, por OSC)
+#   comprobar    sin arrancar nada: que cada plugin del rack existe, que cada patch de instrumentos existe y que cada
+#                cable apunta a un plugin del rack; dice las capas y sus patches. Sale con 1 si algo falta
+#
+# ESTUDIO_AUDIO: pw-jack (por defecto, el JACK de PipeWire) o jack (el que diga el entorno; lo usa test.sh).
+# Nix pone ESTUDIO_SURGE_PATCHES (los patches de fábrica), ESTUDIO_RACK (rack/ de la semilla), ESTUDIO_INSTRUMENTOS
+# (instrumentos de la semilla) y LV2_PATH.
+set -uo pipefail
+: "${ESTUDIO_SURGE_PATCHES:?se lanza con nix run .#dev}" "${ESTUDIO_RACK:?se lanza con nix run .#dev}"
+: "${ESTUDIO_INSTRUMENTOS:?se lanza con nix run .#dev}"
+
+orden="${1:-}"
+estado="${ESTUDIO_ESTADO_RACK:-$PWD/.data/rack}"
+instrumentos=instrumentos; [ -f "$instrumentos" ] || instrumentos="$ESTUDIO_INSTRUMENTOS"
+proyecto=rack.carxp; [ -f "$proyecto" ] || proyecto="$ESTUDIO_RACK/rack.carxp"
+cables=cables; [ -f "$cables" ] || cables="$ESTUDIO_RACK/cables"
+puerto="${ESTUDIO_PUERTO:-57120}"
+
+conjack() { if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then pw-jack "$@"; else "$@"; fi; }
+
+# Las capas («NOMBRE<tab>PATCH») y los programas (un patch por línea: primero los de las capas).
+capas() { awk '$1 == "capa" { n = $2; $1 = ""; $2 = ""; sub(/^ +/, ""); print n "\t" $0 }' "$instrumentos"; }
+programas() {
+  awk '$1 == "capa" { $1 = ""; $2 = ""; sub(/^ +/, ""); print }' "$instrumentos"
+  awk '$1 == "patch" { $1 = ""; sub(/^ +/, ""); print }' "$instrumentos"
+}
+
+case "$orden" in
+  comprobar)
+    mal=0
+    echo "rack: instrumentos de $instrumentos"
+    i=0
+    while IFS=$'\t' read -r capa patch; do
+      if [ -f "$ESTUDIO_SURGE_PATCHES/$patch.fxp" ]; then
+        printf 'rack: capa %s (s "%s", o s "surge" # midichan %s): %s\n' "$capa" "$capa" "$i" "$patch"
+      else
+        echo "rack: capa $capa: el patch «$patch» no existe en Surge XT"; mal=1
+      fi
+      i=$((i + 1))
+    done < <(capas)
+    n=0
+    while read -r patch; do
+      if [ -f "$ESTUDIO_SURGE_PATCHES/$patch.fxp" ]; then echo "rack: progNum $n: $patch"
+      else echo "rack: progNum $n: el patch «$patch» no existe en Surge XT"; mal=1; fi
+      n=$((n + 1))
+    done < <(programas)
+    nombres=$(grep -o '<Name>[^<]*</Name>' "$proyecto" | sed 's/<[^>]*>//g')
+    hay=$(lv2ls 2>/dev/null)
+    while read -r uri; do
+      if grep -qxF "$uri" <<< "$hay"; then
+        echo "rack: plugin $uri"
+      else
+        echo "rack: el plugin $uri no está (LV2_PATH)"; mal=1
+      fi
+    done < <(grep -o '<URI>[^<]*</URI>' "$proyecto" | sed 's/<[^>]*>//g' | sort -u)
+    while IFS= read -r linea; do
+      for lado in "${linea%% -> *}" "${linea##* -> }"; do
+        cliente="${lado%%:*}"
+        case "$cliente" in midi | salida | SuperCollider) continue ;; esac
+        grep -qxF "$cliente" <<< "$nombres" || { echo "rack: el cable «$linea» nombra «$cliente», que no está en el rack"; mal=1; }
+      done
+    done < <(grep -v '^\s*\(#\|$\)' "$cables")
+    capasRack=$(capas | cut -f1)
+    for c in $capasRack; do grep -qxF "$c" <<< "$nombres" || { echo "rack: la capa $c no está en el rack"; mal=1; }; done
+    [ "$mal" -eq 0 ] && echo "rack: comprobado ($(grep -c '<Plugin>' "$proyecto") plugins, $(grep -cv '^\s*\(#\|$\)' "$cables") cables)"
+    exit "$mal"
+    ;;
+
+  carla)
+    casa="$estado/casa"
+    rm -rf "$casa/.Surge XT/Patches/MIDI Programs"
+    mkdir -p "$casa/.config/falkTX" "$casa/.Surge XT/Patches/MIDI Programs"
+    # Los programas MIDI de Surge XT: lo que hay en «MIDI Programs», por orden de nombre.
+    n=0
+    while read -r patch; do
+      cp "$ESTUDIO_SURGE_PATCHES/$patch.fxp" "$casa/.Surge XT/Patches/MIDI Programs/$(printf '%03d' "$n") ${patch##*/}.fxp"
+      n=$((n + 1))
+    done < <(programas)
+    cat > "$casa/.config/falkTX/Carla2.conf" <<CONF
+[Engine]
+AudioDriver=JACK
+ProcessMode=1
+TransportMode=0
+
+[OSC]
+Enabled=true
+TCPEnabled=true
+TCPNumber=${ESTUDIO_PUERTO_RACK:-22752}
+TCPRandom=false
+UDPEnabled=true
+UDPNumber=${ESTUDIO_PUERTO_RACK:-22752}
+UDPRandom=false
+CONF
+    echo "rack: Carla con $proyecto ($(grep -c '<Plugin>' "$proyecto") plugins; nix run .#rack para verlo)"
+    export HOME="$casa" XDG_CONFIG_HOME="$casa/.config" XDG_DATA_HOME="$casa/.local/share" QT_QPA_PLATFORM=offscreen
+    proyecto="$(cd "$(dirname "$proyecto")" && pwd)/$(basename "$proyecto")"
+    conjack carla --no-gui "$proyecto"
+    ;;
+
+  cables)
+    # Un nombre de la tabla, al puerto de JACK de verdad.
+    puertos() { conjack jack_lsp 2>/dev/null; }
+    resuelve() {
+      case "$1" in
+        midi:out*)
+          grep -E "SuperCollider.*(\(capture\).*: out${1#midi:out}$|:out${1#midi:out} \(capture\)$)" <<< "$todos" | head -1 ;;
+        salida:*) sed -n "${1#salida:}p" <<< "$salidas" ;;
+        *) grep -xF "$1" <<< "$todos" ;;
+      esac
+    }
+    capasN=$(capas | wc -l)
+    avisado=
+    while true; do
+      todos=$(puertos)
+      if [ -n "${ESTUDIO_SALIDA:-}" ]; then
+        salidas=$(grep -E "$ESTUDIO_SALIDA" <<< "$todos" | head -2)
+      else
+        desc=$(pactl -f json list sinks 2>/dev/null | jq -r --arg d "$(pactl get-default-sink 2>/dev/null)" \
+          '.[] | select(.name == $d) | .description' 2>/dev/null)
+        salidas=$(grep -F "$desc:playback_" <<< "$todos" | head -2)
+        [ -n "$desc" ] && [ -n "$salidas" ] || salidas=$(conjack jack_lsp -p 2>/dev/null |
+          awk '/^[^ \t]/ { p = $0 } /properties:.*input.*physical/ { print p }' | grep -v -i midi | head -2)
+      fi
+      conectados=$(conjack jack_lsp -c 2>/dev/null | awk '/^[^ \t]/ { p = $0; next } { sub(/^[ \t]+/, ""); print p "\t" $0 }')
+      faltan=0
+      nuevos=()
+      # Por origen: si están todos sus destinos, se conectan y se quitan los cables que no son de la tabla.
+      while IFS= read -r origen; do
+        o=$(resuelve "$origen")
+        destinos=()
+        completo=1
+        while IFS= read -r d; do
+          r=$(resuelve "$d")
+          if [ -n "$o" ] && [ -n "$r" ]; then destinos+=("$r"); else completo=0; fi
+        done < <(grep -v '^\s*\(#\|$\)' "$cables" | awk -F' -> ' -v o="$origen" '$1 == o { print $2 }')
+        if [ "$completo" -eq 0 ]; then faltan=$((faltan + 1)); continue; fi
+        for r in "${destinos[@]}"; do
+          if ! grep -qxF "$o"$'\t'"$r" <<< "$conectados"; then
+            conjack jack_connect "$o" "$r" >/dev/null 2>&1 && nuevos+=("$origen")
+          fi
+        done
+        while IFS=$'\t' read -r a b; do
+          [ "$a" = "$o" ] || continue
+          printf '%s\n' "${destinos[@]}" | grep -qxF "$b" || conjack jack_disconnect "$a" "$b" >/dev/null 2>&1
+        done <<< "$conectados"
+      done < <(grep -v '^\s*\(#\|$\)' "$cables" | awk -F' -> ' '{ print $1 }' | awk '!visto[$0]++')
+      # Una capa recién conectada: su patch de arranque (Program Change N por su puerto, desde SuperDirt).
+      for o in "${nuevos[@]}"; do
+        case "$o" in
+          midi:out*)
+            n=${o#midi:out}
+            [ "$n" -lt "$capasN" ] || continue
+            sleep 0.5
+            oscsend 127.0.0.1 "$puerto" /estudio/programa ii "$n" "$n" 2>/dev/null &&
+              echo "rack: capa $(capas | sed -n "$((n + 1))p" | cut -f1): patch $(capas | sed -n "$((n + 1))p" | cut -f2)" ;;
+        esac
+      done
+      if [ "$faltan" -eq 0 ] && [ -z "$avisado" ]; then
+        echo "rack: cables listos ($(grep -cv '^\s*\(#\|$\)' "$cables"))"; avisado=1
+      elif [ "$faltan" -gt 0 ] && [ -n "$avisado" ]; then
+        echo "rack: faltan puertos ($faltan orígenes): esperando"; avisado=
+      fi
+      sleep "${ESTUDIO_CABLES_CADA:-2}"
+    done
+    ;;
+
+  ver)
+    exec carla-control "osc.tcp://127.0.0.1:${ESTUDIO_PUERTO_RACK:-22752}/Carla"
+    ;;
+
+  *)
+    echo "uso: rack.sh carla|cables|ver|comprobar" >&2
+    exit 2
+    ;;
+esac
