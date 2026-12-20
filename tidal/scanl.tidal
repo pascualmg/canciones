@@ -1,4 +1,5 @@
 -- SCANL: una canción que se pliega. 122 BPM, Fa menor. Compuesta por Cecilio con carta libre, 20-dic-2026.
+-- 128 compases
 --
 -- La forma es una función: las capas entran de una en una (como un scanl que va acumulando) y luego se van en
 -- OTRO orden. La última que queda es la primera que sonó: el motivo vuelve solo, igual pero no igual, porque ya
