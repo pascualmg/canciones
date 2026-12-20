@@ -155,6 +155,8 @@ Variables que valen para casi todas:
 El estudio entero. Si el panel (=.#dev=) no está levantado, lo levanta en segundo plano (salvo si ya hay otro
 estudio sonando). Abre zellij con el agente o la terminal, el editor, el compás, el panel y cava; y las apps
 gráficas (qpwgraph, el medidor EBU, projectM, audacity y Carla), cada una en su escritorio y sin duplicarlas.
+El editor del layout sigue a la canción que suena: cuando =.#tocar=, =.#grabar= o F5 tocan otra, la abre solo (lee
+=.data/cancion=; sin servidor de Emacs, así que no toca el Emacs que tengas abierto).
 
 - Opciones: =[CANCIÓN]= (la que abre el editor), =--terminal= (solo zellij), =--sin X[,Y]= (sin esas apps:
   =qpwgraph=, =medidor=, =projectm=, =muestras=, =carla=), =--solo-apps= (solo las ventanas), =--comprobar= (sin
@@ -243,7 +245,8 @@ de =samples/= tiene que tener su fila (origen, autor y licencia) en =samples/REA
 :END:
 
 Manda la canción entera al Tidal del estudio, sentencia a sentencia, sin tocar el teclado de nadie (es lo que usa
-el agente).
+el agente). Apunta la canción en =.data/cancion=: el pane del compás y el editor de =.#ide= la ven, y el editor la
+abre solo.
 
 - Opciones: =CANCIÓN=, =--desde N= (empieza en el compás N: para retocar el 70 sin esperar), =--una-vez= (la toca
   una vez y manda =hush= tras el último compás de la cabecera), =--parar= (=hush=).

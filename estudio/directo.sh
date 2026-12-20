@@ -347,7 +347,8 @@ ventanas() { # «PID X Y ANCHO ALTO» por línea
   done
 }
 letra=${ESTUDIO_DIRECTO_LETRA:-200}
-DISPLAY=$pantalla ESTUDIO_DATOS="$datos/editor" "$ESTUDIO_EDITOR" \
+# El editor del directo también sigue a la canción que suena (la que apunten .#tocar, .#grabar o F5; estudio.el).
+DISPLAY=$pantalla ESTUDIO_DATOS="$datos/editor" ESTUDIO_VIGILA_CANCION="${ESTUDIO_DATA:-$raiz/.data}/cancion" "$ESTUDIO_EDITOR" \
   --eval "(progn (set-face-attribute 'default nil :height $letra) (global-auto-revert-mode 1))" \
   ${cancion:+"$cancion"} >"$datos/editor.log" 2>&1 &
 pids+=($!); ed=$!

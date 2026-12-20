@@ -27,6 +27,9 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`. Con
     `--desde N` empieza en el compás N (`setCycle N`) y con `--una-vez` la toca una vez y para sola
     tras el último compás de la cabecera (sin bucle).
+    Apunta la canción en `.data/cancion` y el editor del layout de `.#ide` la abre solo (también con F5).
+    Si tocas desde otro editor (como `herramientas/tidal-cecilio.el`) y quieres que el layout la siga, escribe
+    ahí su ruta absoluta.
   - `nix run .#nueva -- nombre` crea `tidal/nombre.tidal` desde la plantilla: cabecera (historia y
     secciones), `setcps`, `seccion`, programas y bends a su sitio y `resetCycles`. Pasa `.#check`.
   - `nix run .#rack -- --probar "Categoria/Patch"` toca una frase con ese patch de Surge XT, aparte del rack:

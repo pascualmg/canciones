@@ -484,6 +484,17 @@
             echo "check-compases: mira los compases de la cabecera (200: ve el error del 150) y, sin total, 128"
             touch $out
           '';
+          # El editor del layout abre solo la canción que suena: vigila .data/cancion (la escriben .#tocar, .#grabar y
+          # F5), sin servidor ni socket. Emacs en batch con estudio.el, en un proyecto de mentira.
+          editor-sigue = pkgs.runCommand "editor-sigue" { } ''
+            export HOME=$TMPDIR
+            mkdir -p proyecto/tidal proyecto/.data && cd proyecto
+            echo 'd1 $ s "bd"' > tidal/a.tidal; echo 'd1 $ s "sn"' > tidal/b.tidal
+            ESTUDIO_EL=${./estudio/estudio.el} ${e.emacs}/bin/emacs -Q --batch -l ${./estudio/editor-sigue.el} </dev/null 2>&1 |
+              grep -v '^Loading\|lexical-binding\|elisp-enable\|Selecting Lisp\|for more information'
+            [ "''${PIPESTATUS[0]}" -eq 0 ] || exit 1
+            touch $out
+          '';
           # La documentación al día con el flake: cada app (de una sola fuente, attrNames de las apps) tiene su
           # entrada en la referencia y ninguna sobra; los enlaces internos y los diagramas existen; y el HTML sale.
           docs = pkgs.runCommand "docs" { } ''

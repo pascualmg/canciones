@@ -290,6 +290,8 @@ case "${1:-}" in
         if [ -n "${1:-}" ]; then exec fish --no-config -c "$1"; fi
         exec fish --no-config ;;
       editor)
+        # El editor del layout sigue a la canción que suena: abre la que apunten .#tocar, .#grabar o F5 (estudio.el).
+        export ESTUDIO_VIGILA_CANCION="${ESTUDIO_DATA:-$raiz/.data}/cancion"
         if [ -n "${1:-}" ]; then exec "$ESTUDIO_EDITOR" -nw "$1"; fi
         exec "$ESTUDIO_EDITOR" -nw ;;
       panel)

@@ -78,9 +78,11 @@
          ,@cuerpo))))
 
 (defun estudio-tocar-cancion ()
-  "Toca la canción entera desde el principio (F5, SPC m p). Usa `tocar-cancion' de herramientas/ si está cargado."
+  "Toca la canción entera desde el principio (F5, SPC m p). Usa `tocar-cancion' de herramientas/ si está cargado.
+Apunta la canción en .data/cancion, como .#tocar: la leen el pane del compás y el editor del layout."
   (interactive)
   (estudio--con-cancion
+   (estudio--apuntar-cancion)
    (if (fboundp 'tocar-cancion)
        (tocar-cancion)
      (when buffer-file-name (save-buffer))
@@ -179,6 +181,62 @@ raíz) o, si no tiene, del de estudio/."
           (while (re-search-forward "^capa[ \t]+\\([^ \t\n]+\\)[ \t]+\\(.+?\\)[ \t]*$" nil t)
             (push (cons (match-string 1) (match-string 2)) capas))
           (nreverse capas))))))
+
+;;; La canción que suena: el editor del layout de .#ide la abre sola.
+;;
+;; .#tocar (y .#grabar, que lo usa) apuntan en .data/cancion la ruta de la canción que mandan; F5, también. El editor
+;; del layout (ide.sh le pone ESTUDIO_VIGILA_CANCION) vigila ese fichero y, cuando cambia, abre la canción en su
+;; ventana. Sin servidor de Emacs ni socket: no toca el Emacs de nadie. Una ruta que no existe no hace nada.
+
+(require 'filenotify)
+
+(defvar estudio--vigia nil "El vigilante de .data/cancion (file-notify), si lo hay.")
+
+(defun estudio--fichero-cancion ()
+  "Dónde se apunta la canción que suena: ESTUDIO_VIGILA_CANCION o, si no, cancion en la carpeta de datos del plato."
+  (or (getenv "ESTUDIO_VIGILA_CANCION")
+      (expand-file-name "cancion" (or (getenv "ESTUDIO_DATA") (expand-file-name ".data" estudio-raiz)))))
+
+(defun estudio--apuntar-cancion (&optional fichero)
+  "Apunta la canción del buffer actual en FICHERO (por defecto, `estudio--fichero-cancion'), si su carpeta existe."
+  (let ((f (or fichero (estudio--fichero-cancion))))
+    (when (and buffer-file-name (file-directory-p (file-name-directory f)))
+      (ignore-errors
+        (let ((ruta (file-truename buffer-file-name)))
+          (with-temp-file f (insert ruta "\n")))))))
+
+(defun estudio-abrir-la-que-suena (fichero)
+  "Abre la canción que dice FICHERO (una ruta por línea, la primera) en la ventana de la canción, si no está ya."
+  (let* ((ruta (ignore-errors
+                 (string-trim (with-temp-buffer (insert-file-contents fichero) (buffer-string)))))
+         (w (or (seq-find (lambda (w) (not (string-prefix-p "*tidal" (buffer-name (window-buffer w)))))
+                          (window-list))
+                (selected-window))))
+    (when (and ruta (not (string-empty-p ruta)) (file-regular-p ruta)
+               (not (equal (ignore-errors (file-truename (buffer-file-name (window-buffer w))))
+                           (file-truename ruta))))
+      (with-selected-window w (switch-to-buffer (find-file-noselect ruta)))
+      (unless noninteractive (message "Suena: %s" (file-name-nondirectory ruta))))))
+
+(defun estudio-vigilar-cancion (fichero)
+  "Vigila FICHERO (.data/cancion): cada vez que cambia, abre la canción que dice. Vigila su carpeta, que el fichero
+puede no existir aún."
+  (let ((dir (file-name-directory (expand-file-name fichero)))
+        (nombre (file-name-nondirectory fichero)))
+    (when estudio--vigia (file-notify-rm-watch estudio--vigia))
+    (make-directory dir t)
+    (setq estudio--vigia
+          (file-notify-add-watch
+           dir '(change)
+           (lambda (ev)
+             (when (and (memq (nth 1 ev) '(created changed renamed))
+                        (equal (file-name-nondirectory (or (nth 3 ev) (nth 2 ev))) nombre))
+               (estudio-abrir-la-que-suena (expand-file-name nombre dir))))))))
+
+(let ((f (getenv "ESTUDIO_VIGILA_CANCION")))
+  (when (and f (not noninteractive))
+    (condition-case e (estudio-vigilar-cancion f)
+      (error (message "estudio: no puedo vigilar %s: %s" f (error-message-string e))))))
 
 (defun estudio-levantado-p ()
   "Si el estudio («nix run .#dev») está levantado: su panel responde en .data/process-compose.sock."
