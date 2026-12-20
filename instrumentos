@@ -16,3 +16,8 @@ patch Leads/Moogy Saw
 patch Leads/Violini Solo
 patch Plucks/E-Guitar
 patch Leads/Synth Guitar 1
+gm distorsion  30
+gm saturada    29
+gm apagada     28
+gm armonicos   31
+gm bajogm      34
