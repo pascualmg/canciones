@@ -54,7 +54,8 @@ d6 $ seccion (con [(8,40),(48,64)]) $ swing $ degradeBy 0.1 $ s "hh*8"
 d7 $ seccion (tramo 8 64) $ swing $ n (raices + "0 ~ ~ ~ ~ ~ [~ 7] ~") # s "bajogm" # legato 0.9 # gain 0.9
 
 -- La melodía, en guitarra muteada: pocas notas y muchos huecos (pentatónica de Do, encima de los acordes)
-d8 $ seccion (tramo 24 64) $ swing
+-- y para que no se repita igual: en la segunda mitad de cada 8 compases, la misma frase llega una corchea antes
+d8 $ seccion (tramo 24 64) $ swing $ whenmod 8 4 (0.125 <~)
    $ n ("<[~ ~ 16 ~ 14 ~ ~ ~] [~ ~ ~ ~ 12 ~ 9 ~] [~ 14 ~ ~ 16 ~ ~ ~] [12 ~ 9 ~ 7 ~ ~ ~]>")
    # s "apagada" # legato 1 # gain 0.75 # room 0.3
 
