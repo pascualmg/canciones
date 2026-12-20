@@ -4,6 +4,11 @@
 #   capa NOMBRE PATCH   una capa: en Tidal, s "NOMBRE" (o s "surge" # midichan N, N = su orden desde 0); arranca con
 #                       PATCH, un patch de fábrica de Surge XT (Categoría/Nombre, sin .fxp)
 #   patch PATCH         un patch más para elegir desde Tidal con # progNum N
+#   gm NOMBRE PROGRAMA  una capa de General MIDI (FluidSynth con el banco FluidR3_GM): en Tidal, s "NOMBRE"; PROGRAMA,
+#                       el instrumento GM, desde 0 (24 guitarra de nailon, 25 de acero, 26 jazz, 27 eléctrica limpia,
+#                       28 apagada, 29 saturada, 30 distorsión, 33 bajo eléctrico, 48 cuerdas…; la lista entera, en
+#                       nix run .#rack -- --comprobar). Cada capa GM va por su canal MIDI (0, 1, 2… sin el 9, el de
+#                       la batería GM)
 #
 # Los números de # progNum: los patches de las capas, en su orden (0, 1, 2, 3), y luego los de «patch».
 capa arpegio  Plucks/Nice Pluck 2
@@ -15,3 +20,6 @@ patch Plucks/Bell 1
 patch Basses/Rubber Bass
 patch Pads/Ghost Pad
 patch Leads/Fuji
+gm guitarra    25
+gm electrica   27
+gm distorsion  30

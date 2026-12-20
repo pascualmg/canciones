@@ -187,9 +187,11 @@
         plugins = [ pkgs.surge-xt pkgs.lsp-plugins dragonfly ];
         rack = guion "rack" ./estudio/rack.sh
           [ pkgs.carla pkgs.pipewire.jack pkgs.jack-example-tools pkgs.liblo pkgs.pulseaudio pkgs.jq pkgs.gawk pkgs.lilv
-            pkgs.gnugrep pkgs.gnused ]
+            pkgs.gnugrep pkgs.gnused pkgs.fluidsynth ]
           {
             ESTUDIO_SURGE_PATCHES = "${pkgs.surge-xt}/share/surge-xt/patches_factory";
+            # El banco General MIDI de las capas «gm» (FluidR3_GM, MIT).
+            ESTUDIO_SOUNDFONT_GM = "${pkgs.soundfont-fluid}/share/soundfonts/FluidR3_GM2-2.sf2";
             ESTUDIO_RACK = ./estudio/rack;
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
             LV2_PATH = lib.concatMapStringsSep ":" (p: "${p}/lib/lv2") plugins;
@@ -231,6 +233,10 @@
               command = "${rack}/bin/rack carla";
               availability.restart = "on_failure";
             };
+            gm = {
+              command = "${rack}/bin/rack gm";
+              availability.restart = "on_failure";
+            };
             cables = {
               command = "${rack}/bin/rack cables";
               depends_on.superdirt.condition = "process_started";
@@ -244,7 +250,8 @@
         estudioDev = pkgs.writeShellScriptBin "dev" ''
           mkdir -p .data
           echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}), tidal (lee .data/tidal.in: nix run .#tocar)," >&2
-          echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack) y cables (JACK)" >&2
+          echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack), gm (FluidSynth: las capas" >&2
+          echo "dev: General MIDI de instrumentos, como las guitarras) y cables (JACK)" >&2
           echo "dev: el registro del panel, en .data/process-compose.log; salir con Ctrl+C" >&2
           exec ${pkgs.process-compose}/bin/process-compose up -f ${panel} \
             -U -u .data/process-compose.sock -L .data/process-compose.log "$@"

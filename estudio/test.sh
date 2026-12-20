@@ -95,10 +95,13 @@ setsid superdirt-arranque >"$tmp/superdirt2.log" 2>&1 &
 sclang_pid=$!
 setsid rack carla >"$tmp/carla.log" 2>&1 &
 carla_pid=$!
+# Con la traza (-v), FluidSynth apunta cada nota que le llega con su canal: así se ve que cada capa gm va por el suyo.
+ESTUDIO_GM_TRAZA=1 setsid rack gm >"$tmp/gm.log" 2>&1 &
+gm_pid=$!
 setsid rack cables >"$tmp/cables.log" 2>&1 &
 cables_pid=$!
 limpia_rack() {
-  for p in "$cables_pid" "$carla_pid" "$sclang_pid"; do kill -- "-$p" 2>/dev/null; done
+  for p in "$cables_pid" "$gm_pid" "$carla_pid" "$sclang_pid"; do kill -- "-$p" 2>/dev/null; done
   kill "$a2j_pid" 2>/dev/null
   sleep 1
   limpia
@@ -108,18 +111,19 @@ limite=$((SECONDS + ${ESTUDIO_TIEMPO_PRUEBA:-300}))
 until grep -q "rack: cables listos" "$tmp/cables.log" 2>/dev/null; do
   if [ "$SECONDS" -ge "$limite" ] || ! kill -0 "$carla_pid" 2>/dev/null; then
     echo "test: el rack no llega a tener sus cables:"
-    tail -n 20 "$tmp/carla.log" "$tmp/cables.log" "$tmp/superdirt2.log" "$tmp/a2j.log"
+    tail -n 20 "$tmp/carla.log" "$tmp/gm.log" "$tmp/cables.log" "$tmp/superdirt2.log" "$tmp/a2j.log"
     exit 1
   fi
   sleep 1
 done
 sleep 2
-grep -E "estudio: instrumentos|rack: " "$tmp/superdirt2.log" "$tmp/carla.log" "$tmp/cables.log" | sed 's|^[^:]*/||'
+grep -E "estudio: instrumentos|rack: " "$tmp/superdirt2.log" "$tmp/carla.log" "$tmp/gm.log" "$tmp/cables.log" | sed 's|^[^:]*/||'
 mal=0
 inst=instrumentos; [ -f "$inst" ] || inst="$ESTUDIO_INSTRUMENTOS"
-for capa in $(awk '$1 == "capa" { print $2 }' "$inst"); do
+# Las capas de Surge XT y las de General MIDI (FluidSynth): todas, por la mezcla hasta el limitador.
+while read -r capa; do
   wav="$tmp/$capa.wav"
-  jack_rec -f "$wav" -d 2.5 limitador:"Output L" limitador:"Output R" >/dev/null 2>&1 &
+  jack_rec -f "$wav" -d 2.5 limitador:"Output L" limitador:"Output R" </dev/null >/dev/null 2>&1 &
   rec_pid=$!
   sleep 0.3
   oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s "$capa" cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
@@ -130,9 +134,24 @@ for capa in $(awk '$1 == "capa" { print $2 }' "$inst"); do
   else
     echo "test: el rack NO suena con $capa (pico ${pico:-?})"; mal=1
   fi
-done
-[ "$mal" -eq 0 ] || { tail -n 30 "$tmp/carla.log" "$tmp/cables.log"; exit 1; }
-echo "test: el rack suena por MIDI desde SuperDirt (Carla, Surge XT y la mezcla), sin sonar"
+done < <(awk '($1 == "capa" || $1 == "gm") && NF > 2 { print $2 }' "$inst")
+[ "$mal" -eq 0 ] || { tail -n 30 "$tmp/carla.log" "$tmp/gm.log" "$tmp/cables.log"; exit 1; }
+echo "test: el rack suena por MIDI desde SuperDirt (Carla, Surge XT, FluidSynth y la mezcla), sin sonar"
+# FluidSynth no va directo a los altavoces (se oiría sin pasar por la mezcla y .#rec no lo grabaría).
+if jack_lsp -c gm: 2>/dev/null | grep -q "^ .*:playback_"; then
+  echo "test: FluidSynth (gm) va directo a los altavoces:"; jack_lsp -c gm:; exit 1
+fi
+echo "test: FluidSynth (las capas gm) entra en la mezcla, no va directo a los altavoces"
+# Cada capa gm, por su canal (0, 1, 2… sin el 9): la traza de FluidSynth dice el canal de cada nota que le llega.
+i=0
+while read -r capa; do
+  c=$(( i < 9 ? i : i + 1 )); i=$((i + 1))
+  if grep -qE "noteon[[:space:]]+$c[[:space:]]" "$tmp/gm.log"; then
+    echo "test: la capa gm $capa suena por su canal MIDI ($c)"
+  else
+    echo "test: a FluidSynth no le llega ninguna nota por el canal $c (la capa gm $capa):"; grep -m 10 noteon "$tmp/gm.log"; exit 1
+  fi
+done < <(awk '$1 == "gm" && NF > 2 { print $2 }' "$inst")
 
 # .#rec: graba la salida del estudio (el limitador) en estéreo; nunca una entrada de captura (el micro), ni antes de
 # empezar ni si se la enchufan mientras graba.

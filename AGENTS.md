@@ -27,6 +27,12 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`.
   - `nix run .#rec -- fichero.wav` graba la salida del estudio (los puertos del limitador del rack, o los de SuperDirt
     sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar).
+  - Guitarras y demás General MIDI en Tidal: el proceso `gm` del panel es FluidSynth con el banco FluidR3_GM. Cada
+    línea `gm NOMBRE PROGRAMA` de `instrumentos` es una capa (`s "NOMBRE"`), cada una por su canal; de serie,
+    `guitarra` 25, `electrica` 27 y `distorsion` 30. Este repo tiene su `instrumentos`: las líneas `gm` van ahí.
+    La lista de programas, en `nix run .#rack -- --comprobar`. Suenan por la mezcla del rack y `.#rec` las graba.
+    Descartado `.#strudel` (Strudel en una ventana propia para grabarlo): con las guitarras en Tidal casi no hace
+    falta, y si hay que grabar un Chrome, `.#rec` con `ESTUDIO_REC_PUERTOS` ya graba sus puertos.
   - `nix run .#check`: cada `.tidal` del repo evalúa en ghci **sin sonar** (Tidal sin destinos:
     no manda nada a SuperDirt). Dice la canción y la línea del primer error. Son los tests de las
     canciones, y van también en `nix flake check`.

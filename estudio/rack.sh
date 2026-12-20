@@ -5,14 +5,17 @@
 #                deja a Surge XT los patches de instrumentos como programas MIDI (Program Change 0, 1, 2…)
 #   cables       hace los cables de rack/cables y los mantiene (si algo se reinicia, los vuelve a hacer); al conectar
 #                una capa, le manda su patch de arranque por SuperDirt
+#   gm           FluidSynth con el banco General MIDI (FluidR3_GM) por JACK, sin enchufarse solo: cada capa «gm» de
+#                instrumentos, en su canal con su programa (lo enchufa cables: midi:gm y gm:left/right a la mezcla)
 #   ver          la ventana de Carla con el rack que está sonando (carla-control, por OSC)
 #   estereo      de una lista de puertos de altavoces (por la entrada), el izquierdo y el derecho
-#   comprobar    sin arrancar nada: que cada plugin del rack existe, que cada patch de instrumentos existe y que cada
-#                cable apunta a un plugin del rack; dice las capas y sus patches. Sale con 1 si algo falta
+#   comprobar    sin arrancar nada: que cada plugin del rack existe, que cada patch de instrumentos existe, que cada
+#                capa gm tiene su programa en el banco GM y que cada cable apunta a un plugin del rack; dice las capas,
+#                sus patches y los instrumentos del banco GM. Sale con 1 si algo falta
 #
 # ESTUDIO_AUDIO: pw-jack (por defecto, el JACK de PipeWire) o jack (el que diga el entorno; lo usa test.sh).
-# Nix pone ESTUDIO_SURGE_PATCHES (los patches de fábrica), ESTUDIO_RACK (rack/ de la semilla), ESTUDIO_INSTRUMENTOS
-# (instrumentos de la semilla) y LV2_PATH.
+# Nix pone ESTUDIO_SURGE_PATCHES (los patches de fábrica), ESTUDIO_SOUNDFONT_GM (el banco GM), ESTUDIO_RACK (rack/ de
+# la semilla), ESTUDIO_INSTRUMENTOS (instrumentos de la semilla) y LV2_PATH.
 set -uo pipefail
 : "${ESTUDIO_SURGE_PATCHES:?se lanza con nix run .#dev}" "${ESTUDIO_RACK:?se lanza con nix run .#dev}"
 : "${ESTUDIO_INSTRUMENTOS:?se lanza con nix run .#dev}"
@@ -28,6 +31,13 @@ conjack() { if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then pw-jack "$@"; els
 
 # Las capas («NOMBRE<tab>PATCH») y los programas (un patch por línea: primero los de las capas).
 capas() { awk '$1 == "capa" { n = $2; $1 = ""; $2 = ""; sub(/^ +/, ""); print n "\t" $0 }' "$instrumentos"; }
+# Las capas de General MIDI («NOMBRE<tab>PROGRAMA<tab>CANAL»): por orden, en los canales 0, 1, 2… sin el 9 (la batería).
+gms() { awk '$1 == "gm" && NF > 2 { n += 0; c = n < 9 ? n : n + 1; n++; print $2 "\t" $3 "\t" c }' "$instrumentos"; }
+# Los instrumentos del banco GM («NNN Nombre», banco 0): FluidSynth sin audio, el comando «inst 1» y fuera.
+banco_gm() {
+  printf 'inst 1\nquit\n' | timeout 60 fluidsynth -n -q -a file -o audio.file.name=/dev/null "$ESTUDIO_SOUNDFONT_GM" 2>/dev/null |
+    sed -n 's/^.*000-\([0-9][0-9][0-9]\) /\1 /p'
+}
 programas() {
   awk '$1 == "capa" { $1 = ""; $2 = ""; sub(/^ +/, ""); print }' "$instrumentos"
   awk '$1 == "patch" { $1 = ""; sub(/^ +/, ""); print }' "$instrumentos"
@@ -60,6 +70,21 @@ case "$orden" in
       else echo "rack: progNum $n: el patch «$patch» no existe en Surge XT"; mal=1; fi
       n=$((n + 1))
     done < <(programas)
+    if [ -n "$(gms)" ]; then
+      banco=$(banco_gm)
+      if [ -z "$banco" ]; then
+        echo "rack: el banco GM no se lee ($ESTUDIO_SOUNDFONT_GM)"; mal=1
+      fi
+      while IFS=$'\t' read -r capa prog canal; do
+        n=$(awk -v p="$prog" '$1 + 0 == p + 0 && p ~ /^[0-9]+$/ { $1 = ""; sub(/^ /, ""); print; exit }' <<< "$banco")
+        if [ -n "$n" ]; then
+          printf 'rack: capa gm %s (s "%s", canal MIDI %s): programa %s, %s\n' "$capa" "$capa" "$canal" "$prog" "$n"
+        else
+          echo "rack: capa gm $capa: el programa «$prog» no está en el banco GM (0-127)"; mal=1
+        fi
+      done < <(gms)
+      awk '{ print "rack: banco GM: " $0 }' <<< "$banco"
+    fi
     nombres=$(grep -o '<Name>[^<]*</Name>' "$proyecto" | sed 's/<[^>]*>//g')
     hay=$(lv2ls 2>/dev/null)
     while read -r uri; do
@@ -72,7 +97,7 @@ case "$orden" in
     while IFS= read -r linea; do
       for lado in "${linea%% -> *}" "${linea##* -> }"; do
         cliente="${lado%%:*}"
-        case "$cliente" in midi | salida | SuperCollider) continue ;; esac
+        case "$cliente" in midi | salida | SuperCollider | gm) continue ;; esac
         grep -qxF "$cliente" <<< "$nombres" || { echo "rack: el cable «$linea» nombra «$cliente», que no está en el rack"; mal=1; }
       done
     done < <(grep -v '^\s*\(#\|$\)' "$cables")
@@ -113,11 +138,23 @@ CONF
     conjack carla --no-gui "$proyecto"
     ;;
 
+  gm)
+    # Los programas de cada capa, al arrancar (-f: después de cargar el banco); la entrada, una fifo propia que no se
+    # cierra (sin ella, FluidSynth sin terminal se acaba al momento) y por la que se le pueden mandar órdenes.
+    mkdir -p "$estado"
+    gms | awk -F'\t' '{ print "prog " $3 " " $2 }' > "$estado/gm.cfg"
+    rm -f "$estado/gm.in"; mkfifo "$estado/gm.in"
+    echo "rack: General MIDI (FluidSynth, FluidR3_GM): $(gms | awk -F'\t' '{ printf "%s%s (programa %s)", (NR > 1 ? ", " : ""), $1, $2 }')"
+    conjack fluidsynth -a jack -m jack -o audio.jack.id=gm -o midi.jack.id=gm -o audio.jack.autoconnect=0 \
+      -R 0 -C 0 -g "${ESTUDIO_GM_GANANCIA:-1.0}" ${ESTUDIO_GM_TRAZA:+-v} -f "$estado/gm.cfg" "$ESTUDIO_SOUNDFONT_GM" 0<>"$estado/gm.in"
+    ;;
+
   cables)
     # Un nombre de la tabla, al puerto de JACK de verdad.
     puertos() { conjack jack_lsp 2>/dev/null; }
     resuelve() {
       case "$1" in
+        midi:gm) resuelve "midi:out$capasN" ;;
         midi:out*)
           grep -E "SuperCollider.*(\(capture\).*: out${1#midi:out}$|:out${1#midi:out} \(capture\)$)" <<< "$todos" | head -1 ;;
         salida:*) sed -n "${1#salida:}p" <<< "$salidas" ;;

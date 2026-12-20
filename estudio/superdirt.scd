@@ -40,18 +40,23 @@ s.waitForBoot {
   ~dirt.start(puerto, [0, 2] ++ (0 ! 10));
   // Las capas de Surge XT, por MIDI (ALSA): un puerto por capa. Sin ALSA (un contenedor), sin capas.
   if(File.exists("/dev/snd/seq") and: { "ESTUDIO_INSTRUMENTOS".getenv.notNil }) {
-    var capas = File.readAllString("ESTUDIO_INSTRUMENTOS".getenv).split($\n)
-      .collect { |l| l.split($ ).reject(_.isEmpty) }
-      .select { |w| w.size > 2 and: { w[0] == "capa" } }
-      .collect { |w| w[1].asSymbol };
-    var salidas;
-    MIDIClient.init(0, capas.size.max(1), verbose: false);
+    var lineas = File.readAllString("ESTUDIO_INSTRUMENTOS".getenv).split($\n)
+      .collect { |l| l.split($ ).reject(_.isEmpty) };
+    var capas = lineas.select { |w| w.size > 2 and: { w[0] == "capa" } }.collect { |w| w[1].asSymbol };
+    // Las capas de General MIDI (FluidSynth): todas por un puerto más, el último (midi:gm en cables), cada una por su
+    // canal (0, 1, 2… sin el 9, el de la batería GM).
+    var gms = lineas.select { |w| w.size > 2 and: { w[0] == "gm" } }.collect { |w| w[1].asSymbol };
+    var salidas, gm;
+    MIDIClient.init(0, capas.size + 1, verbose: false);
     salidas = capas.collect { |c, i| MIDIOut(i).latency_(0) };
+    gm = MIDIOut(capas.size).latency_(0);
     capas.do { |c, i| ~dirt.soundLibrary.addMIDI(c, salidas[i]) };
+    gms.do { |c, i| ~dirt.soundLibrary.addMIDI(c, gm, (midichan: if(i < 9) { i } { i + 1 })) };
     ~dirt.soundLibrary.addMIDI(\surge, salidas[0], (midiout: { salidas.clipAt(~midichan ? 0) }));
     // El patch de arranque de cada capa: lo pide el rack (rack.sh cables) al conectarla.
     OSCdef(\estudioPrograma, { |m| salidas[m[1]] !? { |o| o.program(0, m[2]) } }, '/estudio/programa');
     ("estudio: instrumentos por MIDI: " ++ capas.join(" ") ++ " (y surge, con # midichan)").postln;
+    if(gms.notEmpty) { ("estudio: instrumentos General MIDI: " ++ gms.join(" ")).postln };
   };
   ("SuperDirt listo en " ++ puerto).postln;
   if(comprobar) {

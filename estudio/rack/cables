@@ -1,7 +1,8 @@
 # Los cables del estudio por JACK: «origen -> destino», uno por línea. Lo que sale de un origen de esta tabla va
 # solo a donde dice la tabla (sus otros cables se quitan), y solo cuando existen todos sus destinos: sin el rack,
-# SuperDirt sigue sonando por los altavoces. midi:outN es el puerto MIDI N de SuperDirt (la capa N de instrumentos);
-# salida:1 y salida:2, los altavoces (la salida por defecto). Los nombres de los plugins, los de rack/rack.carxp.
+# SuperDirt sigue sonando por los altavoces. midi:outN es el puerto MIDI N de SuperDirt (la capa N de instrumentos) y
+# midi:gm, el de las capas GM (el siguiente); salida:1 y salida:2, los altavoces (la salida por defecto). Los nombres
+# de los plugins, los de rack/rack.carxp; gm, FluidSynth (rack gm).
 
 # Tidal -> SuperDirt -> MIDI -> cada capa de Surge XT.
 midi:out0 -> arpegio:events-in
@@ -26,6 +27,14 @@ SuperCollider:out_3 -> comp-colchon:Sidechain input Left
 SuperCollider:out_4 -> comp-colchon:Sidechain input Right
 SuperCollider:out_3 -> comp-melodia:Sidechain input Left
 SuperCollider:out_4 -> comp-melodia:Sidechain input Right
+
+# Las capas de General MIDI (FluidSynth, «gm» en instrumentos): todas por el último puerto MIDI de SuperDirt, cada una
+# por su canal; su audio, a la mezcla (y a la sala), nunca directo a los altavoces: así lo graba .#rec.
+midi:gm -> gm:midi_00
+gm:left -> eq:Input L
+gm:right -> eq:Input R
+gm:left -> sala:Audio Input 1
+gm:right -> sala:Audio Input 2
 
 # La mezcla: todo al EQ (JACK suma lo que llega a un mismo puerto); el colchon y el melodia, también a la sala.
 comp-arpegio:Output L -> eq:Input L
