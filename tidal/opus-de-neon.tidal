@@ -5,6 +5,9 @@
 -- neon que se enciende. Es musica por procesos (como Reich o Riley): las reglas estan escritas
 -- y la cancion se hace sola.
 --
+-- SUENA CON EL RACK DEL ESTUDIO: el arpegio, el bajo, el colchon y las melodias los tocan los Surge XT
+-- de Carla (s "arpegio", "bajo", "colchon", "melodia"; sus patches, en el fichero instrumentos de la
+-- raiz), y el bombo va por la orbita 1 para empujarlos por el sidechain de verdad. La bateria, SuperDirt.
 -- Fa menor, 124 BPM, 128 compases (unos 4 min 8 s).
 -- Acordes: Fam - Reb - Lab - Mib; en la subida final, Fam - Reb - Mib - DO MAYOR (la menor
 -- armonica: ese Do mayor es la tension que pide volver a casa).
@@ -46,34 +49,38 @@ let menor = [0,2,3,5,7,8,10]
                 | c < 112 = 8000
                 | otherwise = max 300 (8000 - (c - 112) / 16 * 7700)
               where c = fromRational t :: Double
-    neon = s "superpwm" # sustain 0.16 # lpf filtro # resonance 0.3 # delay 0.4 # delaytime 0.375 # delayfb 0.45 # room 0.3
+    neon = s "arpegio" # sustain 0.16
+    -- el filtro, en Surge, por la rueda de modulacion (CC 1), de 0 a 127
+    rueda = (\f -> (f - 300) / 7700 * 127) <$> filtro
 
 -- EL ARPEGIO: 8 notas (0-55 y el corte y la subida, 64-79) y doblado a 16 (56-63 y 80-127)
 p "arpegio" $ seccion "<t!56 f!8 t!16 f!48>" $ grado 0 arpegio # neon # gain 0.9
 p "arpegio-doble" $ seccion "<f!56 t!8 f!16 t!48>" $ gradoB 0 arpegioDoble # neon # gain 0.85
 -- en la explosion, el arpegio se dobla una octava por arriba, un pelin despues
-p "arpegio-alto" $ seccion "<f!80 t!32 f!16>" $ off (1/16) id $ gradoB 12 arpegioDoble # neon # gain 0.45 # pan 0.7
+p "arpegio-alto" $ seccion "<f!80 t!32 f!16>" $ off (1/16) id $ gradoB 12 arpegioDoble # neon # gain 0.45
 
 -- EL BAJO que rueda, bombeando (8-63 y 80-111)
-p "bajo" $ seccion "<f!8 t!56 f!64>" $ bombeo $ struct "~ t t t ~ t t t" $ grado (-24) "0" # s "supersaw" # sustain 0.12 # lpf 700 # gain 1
-p "bajo-b" $ seccion "<f!80 t!32 f!16>" $ bombeo $ struct "~ t t t ~ t t t" $ gradoB (-24) "0" # s "supersaw" # sustain 0.12 # lpf 800 # gain 1
+p "bajo" $ seccion "<f!8 t!56 f!64>" $ struct "~ t t t ~ t t t" $ grado (-24) "0" # s "bajo" # sustain 0.12
+p "bajo-b" $ seccion "<f!80 t!32 f!16>" $ struct "~ t t t ~ t t t" $ gradoB (-24) "0" # s "bajo" # sustain 0.12
 
 -- EL COLCHON: los acordes en semicorcheas, bombeando (32-79 y 80-127)
-p "colchon" $ seccion "<f!32 t!48 f!48>" $ bombeo $ struct "t*16" $ grado (-12) "[0,2,4]" # s "supersaw" # sustain 0.14 # lpf 1500 # room 0.5 # size 0.9 # gain 0.6
-p "colchon-b" $ seccion "<f!80 t!48>" $ bombeo $ struct "t*16" $ gradoB (-12) "[0,2,4]" # s "supersaw" # sustain 0.14 # lpf (sig (\t -> if t < 112 then 2200 else max 300 (2200 - fromRational (t - 112) / 16 * 1900))) # room 0.5 # size 0.9 # gain 0.6
+p "colchon" $ seccion "<f!32 t!48 f!48>" $ struct "t*16" $ grado (-12) "[0,2,4]" # s "colchon" # sustain 0.14
+p "colchon-b" $ seccion "<f!80 t!48>" $ struct "t*16" $ gradoB (-12) "[0,2,4]" # s "colchon" # sustain 0.14
+
+-- EL FILTRO DEL ARPEGIO: la curva de siempre, mandada a Surge como rueda de modulacion (CC 1)
+p "rueda" $ segment 16 $ s "arpegio" # midicmd "control" # ccn 1 # ccv rueda
 
 -- LA MELODIA A: notas largas que bajan (40-71; en el corte, sola y en una sala enorme)
-p "melodia-a" $ seccion "<f!40 t!32 f!56>" $ grado 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "superhoover" # sustain 0.5
-  # lpf 4000 # delay 0.35 # delaytime 0.375 # delayfb 0.4 # room (sig (\t -> if t >= 64 && t < 72 then 0.9 else 0.4)) # size 0.95 # gain 0.75
-p "melodia-a-b" $ seccion "<f!80 t!32 f!16>" $ gradoB 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "superhoover" # sustain 0.5
-  # lpf 5000 # delay 0.35 # delaytime 0.375 # delayfb 0.4 # room 0.4 # gain 0.75
+p "melodia-a" $ seccion "<f!40 t!32 f!56>" $ grado 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "melodia" # sustain 0.5
+p "melodia-a-b" $ seccion "<f!80 t!32 f!16>" $ gradoB 12 "<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>" # s "melodia" # sustain 0.5
 
 -- LA MELODIA B: la que responde, en los huecos de la A (56-63 y 88-111)
-p "melodia-b" $ seccion "<f!56 t!8 f!64>" $ grado 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "supersquare" # sustain 0.3 # lpf 3000 # pan 0.3 # room 0.4 # gain 0.55
-p "melodia-b-b" $ seccion "<f!88 t!24 f!16>" $ gradoB 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "supersquare" # sustain 0.3 # lpf 3500 # pan 0.3 # room 0.4 # gain 0.55
+p "melodia-b" $ seccion "<f!56 t!8 f!64>" $ grado 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "melodia" # sustain 0.3
+p "melodia-b-b" $ seccion "<f!88 t!24 f!16>" $ gradoB 12 "<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>" # s "melodia" # sustain 0.3
 
 -- LA BATERIA
-p "bombo" $ seccion "<f!16 t!48 f!16 t!40 f!8>" $ s "909*4" # gain 1.1
+-- el bombo, por la orbita 1: ademas de sonar, empuja a los Surge por el sidechain
+p "bombo" $ seccion "<f!16 t!48 f!16 t!40 f!8>" $ s "909*4" # gain 1.1 # orbit 1
 p "charles" $ seccion "<f!24 t!40 f!16 t!32 f!16>" $ sometimesBy 0.25 (ply 2) $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.85 # pan 0.6
 p "charles-abiertos" $ seccion "<f!80 t!32 f!16>" $ s "~ 808oh ~ 808oh" # gain 0.75 # pan 0.4
 p "palmas" $ seccion "<f!32 t!32 f!16 t!32 f!16>" $ s "~ realclaps:1 ~ realclaps:1" # room 0.4 # size 0.7 # gain 0.95

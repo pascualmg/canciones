@@ -1,0 +1,15 @@
+# Los instrumentos de las canciones de este repo (mandan sobre los del estudio, estudio/instrumentos).
+#   capa NOMBRE PATCH  una capa de Surge XT: en Tidal, s "NOMBRE"; arranca con PATCH (Categoría/Nombre de fábrica)
+#   patch PATCH        un patch más, para elegir con # progNum N (0-3 son los de las capas, y luego estos, en orden)
+# Las capas suenan, de arranque, como «Opus de neón»: oscuro y cyberpunk.
+capa arpegio  Plucks/Trancy
+capa bajo     Basses/Lord Sawtooth
+capa colchon  Pads/Computers In Space
+capa melodia  Polysynths/Anthemish 1
+# 4 en adelante: para «Roig Arena» y lo que venga
+patch Keys/EP 1
+patch Polysynths/Super Jupiter
+patch Pads/Semiconductor
+patch Plucks/VHS Soundtrack
+patch Basses/Doomsday
+patch Leads/Moogy Saw
