@@ -34,8 +34,8 @@ do { pm <- EstudioM.readMVar (EstudioT.sPMapMV tidalInst)
 :}'
 
 # Las muestras propias (samples/NOMBRE/, una carpeta por «s "NOMBRE"»): cada carpeta con audio tiene su fila en
-# samples/README.org (| NOMBRE | origen | autor | licencia |), con el origen y la licencia escritos. Una fila de una
-# carpeta que no está solo es un aviso: el audio puede no ir en git (un .gitignore con *.wav). Sin samples/, nada.
+# samples/README.org (| NOMBRE | origen | autor | licencia |), con el origen y la licencia escritos, y cada fila es de
+# una carpeta que está (el audio de las muestras va en git: un clon sin él no suena igual). Sin samples/, nada.
 muestras() {
   local fichas=samples/README.org mal=0 carpeta fila filas
   [ -d samples ] || return 0
@@ -57,7 +57,7 @@ muestras() {
       -o -iname '*.ogg' -o -iname '*.mp3' \) | cut -d/ -f2 | sort -u)
   while IFS=$'\t' read -r carpeta _; do
     [ -z "$carpeta" ] || [ -d "samples/$carpeta" ] ||
-      echo "check: aviso: samples/README.org habla de «$carpeta», que no está en samples/ (¿su audio no va en git?)"
+      { echo "check: samples/README.org habla de «$carpeta», que no está en samples/ (¿falta su audio en git?)"; mal=1; }
   done <<< "$filas"
   [ "$mal" -eq 1 ] || echo "check: samples/: cada carpeta tiene su origen y su licencia en samples/README.org"
   return "$mal"

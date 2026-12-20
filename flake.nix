@@ -257,6 +257,10 @@
           # ESTUDIO_REC_PISTAS (.#grabar --pistas): las capas de Surge XT, de «instrumentos».
           ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
         };
+        # .#teclado [CAPA]: un teclado MIDI enchufado solo a una capa de Surge XT.
+        teclado = guion "teclado" ./estudio/teclado.sh [ pkgs.pipewire pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk ] {
+          ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
+        };
         # .#strudel-url FICHERO.js: el enlace de Strudel con el código dentro (base64 y encodeURIComponent).
         strudelUrl = guion "strudel-url" ./estudio/strudel-url.sh [ pkgs.coreutils pkgs.gnused ] { };
         # .#nueva NOMBRE: una canción desde la plantilla (cabecera, setcps, seccion, programas y bends, resetCycles).
@@ -427,6 +431,8 @@
           nueva = enLaRaiz pkgs "nueva" ''exec ${e.nueva}/bin/nueva "$@"'';
           # El enlace de Strudel de un .js (el código, dentro del enlace).
           strudel-url = enLaRaiz pkgs "strudel-url" ''exec ${e.strudelUrl}/bin/strudel-url "$@"'';
+          # Un teclado MIDI, solo a una capa (Ctrl+C lo suelta).
+          teclado = enLaRaiz pkgs "teclado" ''exec ${e.teclado}/bin/teclado "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
@@ -479,6 +485,53 @@
             printf '%s' "''${url#*#}" | sed 's/%2B/+/g; s|%2F|/|g; s/%3D/=/g' | base64 -d > vuelta.js
             cmp larga.js vuelta.js || { echo "strudel-url: el código no vuelve entero"; exit 1; }
             echo "strudel-url: el enlace de s(\"bd sd\") es el de Strudel y uno largo con tildes vuelve entero"
+            touch $out
+          '';
+          # .#teclado: de listas de puertos de mentira (PipeWire y a2jmidid), elige el teclado y no el «Midi Through»
+          # ni el MIDI de SuperDirt; el enlace va solo a CAPA:events-in (con el sufijo del plato); una capa que no
+          # existe sale con 2; y sin teclado (aquí no hay PipeWire), sale con 1 y lo dice, sin dejar nada detrás.
+          teclado = pkgs.runCommand "teclado" { } ''
+            t=${e.teclado}/bin/teclado
+            mal() { echo "teclado: $*"; exit 1; }
+            cat > pw <<'L'
+          SuperCollider:out_1
+          Midi-Bridge:Midi Through:(capture_0) Midi Through Port-0
+          Midi-Bridge:SuperCollider:(capture_0) out0
+          Midi-Bridge:Teclado Ejemplo 32:(capture_0) Teclado Ejemplo 32 MIDI 1
+          Midi-Bridge:Otro Mando:(capture_0) Otro Mando MIDI 1
+          limitador:Output L
+          L
+            sed -i 's/^ *//' pw
+            [ "$($t --elegir < pw)" = "Midi-Bridge:Teclado Ejemplo 32:(capture_0) Teclado Ejemplo 32 MIDI 1" ] || mal "elige «$($t --elegir < pw)»"
+            [ "$(ESTUDIO_TECLADO=mando $t --elegir < pw)" = "Midi-Bridge:Otro Mando:(capture_0) Otro Mando MIDI 1" ] || mal "ESTUDIO_TECLADO no elige"
+            printf '%s\n' 'a2j:Midi Through [14] (capture): Midi Through Port-0' 'a2j:SuperCollider [130] (capture): out0' \
+              'a2j:Teclado Ejemplo 32 [24] (capture): Teclado Ejemplo 32 MIDI 1' > a2j
+            [ "$($t --elegir < a2j)" = "a2j:Teclado Ejemplo 32 [24] (capture): Teclado Ejemplo 32 MIDI 1" ] || mal "a2j: elige «$($t --elegir < a2j)»"
+            grep -iE 'through|supercollider' pw > sin
+            if $t --elegir < sin; then mal "elige el Midi Through o el de SuperDirt"; fi
+            [ "$($t --enlace < pw)" = "Midi-Bridge:Teclado Ejemplo 32:(capture_0) Teclado Ejemplo 32 MIDI 1 -> arpegio:events-in" ] || mal "sin capa: «$($t --enlace < pw)»"
+            [ "$(ESTUDIO_PLATO=b $t --enlace bajo < pw)" = "Midi-Bridge:Teclado Ejemplo 32:(capture_0) Teclado Ejemplo 32 MIDI 1 -> bajo-b:events-in" ] || mal "plato b: «$(ESTUDIO_PLATO=b $t --enlace bajo < pw)»"
+            if $t --enlace tuba < pw 2>err; then mal "acepta una capa que no existe"; else [ $? -eq 2 ] && grep -q "no está" err || mal "capa que no existe: $(cat err)"; fi
+            # Con un pw-link de mentira (la lista de antes y un registro): enlaza el teclado solo a melodia:events-in
+            # y, al salir, quita ese enlace y ningún otro.
+            cat > pwfalso <<FALSO
+          #!${pkgs.bash}/bin/bash
+          if [ "\$1" = -o ]; then cat $PWD/pw; exit 0; fi
+          printf '%s|' "\$@" >> $PWD/registro; echo >> $PWD/registro
+          FALSO
+            sed -i 's/^ *//' pwfalso; chmod +x pwfalso
+            ESTUDIO_TECLADO_PWLINK=$PWD/pwfalso $t melodia 2>salida &
+            tp=$!
+            for i in $(seq 50); do [ -s registro ] && break; sleep 0.1; done
+            kill -TERM $tp; wait $tp || true
+            teclado="Midi-Bridge:Teclado Ejemplo 32:(capture_0) Teclado Ejemplo 32 MIDI 1"
+            grep -qxF "$teclado|melodia:events-in|" registro || mal "no enlaza a melodia: $(cat registro)"
+            [ "$(tail -n 1 registro)" = "-d|$teclado|melodia:events-in|" ] || mal "al salir no quita su enlace: $(cat registro)"
+            [ "$(grep -vxF "$teclado|melodia:events-in|" registro | grep -cv '^-d|')" = 0 ] || mal "enlaza otra cosa: $(cat registro)"
+            grep -q "desenchufado de melodia" salida || mal "al salir no lo dice: $(cat salida)"
+            export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR PIPEWIRE_REMOTE=ninguno
+            if timeout 20 $t melodia 2>err; then mal "sin teclado sale con 0"; else r=$?; [ $r -eq 1 ] && grep -q "no hay ningún teclado" err || mal "sin teclado: $r, $(cat err)"; fi
+            echo "teclado: elige el teclado (PipeWire y a2j), enlaza solo a la capa (y al plato), al salir quita su enlace y, sin teclado, sale con 1 y lo dice"
             touch $out
           '';
           # Las canciones son los tests del proyecto: cada .tidal evalúa, sin sonar (en el sandbox no hay audio).

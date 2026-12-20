@@ -411,7 +411,8 @@ fi
 
 # .#tocar --una-vez y --desde N, con un Tidal de verdad que lee la entrada (como el del panel) y el SuperDirt del plato
 # a: una canción de 4 compases a 240 BPM (un compás por segundo). --una-vez acaba sola tras el último compás y manda
-# «hush»; --desde 2 empieza en el compás 2 (setCycle 2) y acaba dos compases antes.
+# «hush»; --desde 2 empieza en el compás 2 (setCycle 2) y acaba dos compases antes. Los tiempos, con holgura: Tidal
+# manda las notas por delante (su latencia) y el final se calcula con el compás que apunta SuperDirt al recibirlas.
 printf '%s\n' "-- 4 compases · 240 BPM" "setcps (240/60/4)" 'd1 $ s "superpiano" # n "c"' >"$tmp/cuatro.tidal"
 touch "$ESTUDIO_TIDAL_IN"
 tail -n0 -F --pid=$$ "$ESTUDIO_TIDAL_IN" 2>/dev/null |
@@ -436,7 +437,7 @@ hush_toda=$(tail -n 1 "$ESTUDIO_TIDAL_IN")
 read -r rc_desde dura_desde < <(tocar_una --una-vez --desde 2)
 desde=$(tail -n 2 "$ESTUDIO_TIDAL_IN" | tr '\n' ' ')
 kill "$tidal_tocar" 2>/dev/null
-if [ "$rc_toda" -eq 0 ] && [ "$hush_toda" = hush ] && awk -v d="$dura_toda" 'BEGIN { exit !(d >= 3.5 && d < 9) }'; then
+if [ "$rc_toda" -eq 0 ] && [ "$hush_toda" = hush ] && awk -v d="$dura_toda" 'BEGIN { exit !(d >= 3 && d < 9) }'; then
   echo "test: tocar --una-vez toca la canción una vez y para sola ($dura_toda s para 4 compases)"
 else
   echo "test: tocar --una-vez: sale con $rc_toda en $dura_toda s y lo último es «$hush_toda» (tenía que acabar en hush tras 4 compases)"
@@ -444,7 +445,7 @@ else
   echo "(el compás que apunta SuperDirt, $ESTUDIO_COMPAS: «$(cat "$ESTUDIO_COMPAS" 2>/dev/null)»)"; tail -n 5 "$tmp/superdirt.log"; exit 1
 fi
 if [ "$rc_desde" -eq 0 ] && [ "$desde" = "setCycle 2 hush " ] &&
-   awk -v d="$dura_desde" -v t="$dura_toda" 'BEGIN { exit !(d >= 1.5 && d <= t - 1.5) }'; then
+   awk -v d="$dura_desde" -v t="$dura_toda" 'BEGIN { exit !(d >= 1 && d <= t - 1) }'; then
   echo "test: tocar --desde 2 empieza en el compás 2 ($dura_desde s para los 2 que quedan)"
 else
   echo "test: tocar --desde 2: sale con $rc_desde en $dura_desde s (la entera, $dura_toda s) y acaba en «$desde»"

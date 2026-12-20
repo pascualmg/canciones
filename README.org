@@ -51,6 +51,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 | =nix run .#rack -- --probar "Keys/DX EP"= | Toca un arpegio y un acorde con ese patch de Surge XT, aparte del rack (si no existe, dice los parecidos) |
 | =nix run .#nueva -- nombre= | Una canción nueva en =tidal/= desde la plantilla (cabecera, secciones, =setcps=, programas y bends a su sitio, =resetCycles=); pasa =.#check= |
 | =nix run .#strudel-url -- strudel/x.js= | El enlace de Strudel con ese código dentro, para compartirlo (no sube nada) |
+| =nix run .#teclado [-- melodia]= | Tu teclado MIDI, enchufado solo a esa capa de Surge XT (por defecto, la primera); Ctrl+C lo suelta |
 | =nix run .#editor= | El editor: Spacemacs, configurado en el repo y fácil aunque no hayas visto Emacs (F5 toca, F6 el bloque, F8 para, F1 ayuda); todo de Nix, no baja nada |
 | =nix run .#editor-simple= | El de repuesto, sin Spacemacs (un Emacs con el aire de Doom) |
 | =nix run .#rec -- x.wav= | Graba lo que suena (Ctrl+C para parar) |
