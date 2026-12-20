@@ -261,7 +261,7 @@
           pkgs.drumkv1 pkgs.hydrogen pkgs.carla
         ];
         ide = pkgs.writeShellScriptBin "ide" ''
-          export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas)}
+          export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas ++ [ pkgs.wmctrl ])}
           export ESTUDIO_IDE_BIN="$0" ESTUDIO_EDITOR=${editor}/bin/editor ESTUDIO_DEV=${estudioDev}/bin/dev
           export ESTUDIO_RACK_BIN=${rack}/bin/rack ESTUDIO_IDE_KDL=${./estudio/ide.kdl}
           export ESTUDIO_ZELLIJ_CONF=${./estudio/zellij.kdl} ESTUDIO_CAVA_CONF=${./estudio/cava.conf}

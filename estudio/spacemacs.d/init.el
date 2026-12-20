@@ -74,7 +74,12 @@
 
 (defun dotspacemacs/user-init ()
   "Antes de las capas: el título de la portada."
-  (setq spacemacs-buffer-logo-title "[E S T U D I O]"))
+  (setq spacemacs-buffer-logo-title "[E S T U D I O]")
+  ;; Al arrancar, Spacemacs avisa de que no busca versión nueva («Skipping check for new version (reason: dotfile)»):
+  ;; no la busca (dotspacemacs-check-for-update nil) y tampoco lo dice. A mano (con C-u) sí la busca.
+  (advice-add (quote spacemacs/check-for-new-version) :before-until
+              (lambda (force &rest _) (not force))
+              (quote ((name . estudio-sin-aviso-de-version)))))
 
 (defun dotspacemacs/user-load ()
   "Nada al cargar un volcado."

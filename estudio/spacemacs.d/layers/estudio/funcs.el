@@ -141,6 +141,12 @@ ha bajado de ELPA (nada: lo da Nix). Sale con 1 si algo no ha cargado."
                   (or (featurep (cdr p)) (ignore-errors (require (cdr p)))))))
         (princ (format "editor: paquete %s %s\n" (car p) (if ok "cargado" "NO cargado")))
         (unless ok (setq bien nil))))
+    ;; Al arrancar no dice nada de buscar versión nueva (ni la busca).
+    (let ((m nil))
+      (cl-letf (((symbol-function (quote message)) (lambda (f &rest a) (setq m (and f (apply (function format) f a))))))
+        (spacemacs/check-for-new-version nil))
+      (princ (format "editor: aviso de versión al arrancar: %s\n" (or m "ninguno")))
+      (when m (setq bien nil)))
     (princ (format "editor: tema %s\n" (mapconcat #'symbol-name custom-enabled-themes " ")))
     (princ (if evil
                "editor: evil encendido (los .tidal se abren escribiendo; Esc y SPC para el menú)\n"

@@ -6,6 +6,7 @@
 #                               (muestras) y Carla con el rack a la vista. --full es lo mismo
 #   ide --terminal [CANCION]    solo zellij: el agente o la shell, el editor con la canción, el panel y cava
 #   ide ... --sin X[,Y]         sin esas apps gráficas (qpwgraph, medidor, projectm, muestras, carla)
+#   ide --solo-apps             solo las apps gráficas (sin zellij ni levantar dev): para reabrir alguna
 #   ide ... --comprobar         sin abrir nada: el layout es válido (zellij lo arranca en seco, con los panes en
 #                               pausa), cada programa de los panes y de las apps sale del flake y las apps arrancan
 #                               (--version o --help, sin pantalla). Sale con 1 si algo falla
@@ -14,7 +15,9 @@
 #
 # Si «nix run .#dev» no está levantado, lo levanta en segundo plano (registro en .data/ide/dev.log). Dentro de zellij
 # abre una pestaña nueva; fuera, una sesión «estudio-<proyecto>» (o se engancha a ella si ya existe). Las apps
-# gráficas no se duplican: cada una guarda su PID en .data/ide/ y, si sigue viva, no se vuelve a abrir.
+# gráficas no se duplican: cada una guarda su PID en .data/ide/ y, si sigue viva, no se vuelve a abrir. Van a su
+# escritorio (EWMH, sin depender del gestor de ventanas; ESTUDIO_APPS_ESCRITORIO=N, por defecto el siguiente al
+# actual, o «no»), y la terminal se queda sola en el suyo. Audacity, con su configuración en .data/ide/audacity.
 #
 # ESTUDIO_AGENTE: lo que corre en el pane de la izquierda (por ejemplo «claude --agent compositor»); por defecto, una
 # shell fish sin configuración. Nix pone ESTUDIO_IDE_PATH (los bin del flake: lo único que usan los panes y las apps),
@@ -54,8 +57,104 @@ app_abre() {
     medidor) exec pw-jack ebumeter ;;
     projectm) PULSE_SOURCE="$(pactl get-default-sink 2>/dev/null).monitor" exec projectMSDL ;;
     carla) exec "$ESTUDIO_RACK_BIN" ver ;;
+    muestras)
+      prepara_muestras "$datos/audacity"
+      XDG_CONFIG_HOME="$datos/audacity/config" XDG_DATA_HOME="$datos/audacity/datos" \
+        XDG_CACHE_HOME="$datos/audacity/cache" exec audacity ;;
     *) exec "$(app_programa "$1")" ;;
   esac
+}
+
+# Una sección de un .ini con estas claves (clave=valor), aunque ya estuvieran con otro valor; lo demás, igual.
+pon_ini() {
+  local f=$1 seccion=$2; shift 2
+  mkdir -p "$(dirname "$f")"; touch "$f"
+  awk -v s="[$seccion]" -v kv="$(printf '%s\n' "$@")" '
+    BEGIN { n = split(kv, l, "\n"); for (i = 1; i <= n; i++) if (l[i] != "") { k = l[i]; sub(/=.*/, "", k); nuevo[k] = l[i]; orden[++m] = k } }
+    function suelta() { for (i = 1; i <= m; i++) print nuevo[orden[i]]; puesto = 1 }
+    /^\[/ { if (dentro) suelta(); dentro = ($0 == s) }
+    { if (dentro) { k = $0; sub(/=.*/, "", k); if (k in nuevo) next } print }
+    END { if (dentro) suelta(); else if (!puesto) { print s; suelta() } }' "$f" > "$f.nuevo" && mv "$f.nuevo" "$f"
+}
+
+# Audacity 4, con su configuración en .data (no en el HOME): sin el asistente de la primera vez ni la bienvenida,
+# sin buscar actualizaciones y sin mandar datos de uso (los informes de fallos ya vienen apagados en el de Nix). La
+# bienvenida sale con cada versión nueva: se marca como vista la versión que hay («4.0.0.», como la escribe él).
+prepara_muestras() {
+  local v
+  v=$(audacity --version 2>/dev/null </dev/null | awk '{print $NF; exit}')
+  pon_ini "$1/config/Audacity/Audacity4.ini" application hasCompletedFirstLaunchSetup=true checkForUpdate=false \
+    sendAnonymousUsageInfo=false welcomeDialogShowOnStartup=false "welcomeDialogLastShownVersion=$v."
+  pon_ini "$1/config/Audacity/Audacity4.ini" General SendAnonymousUsageInfo=false
+}
+
+# Que Audacity sale preconfigurado: la configuración de prepara_muestras lleva sus claves, y la versión vista es la que
+# hay. Audacity 4 necesita pantalla (abre X aunque se le pida offscreen); que de verdad no abre el asistente ni la
+# bienvenida ni busca actualizaciones lo prueba la suite con una pantalla Xvfb (ESTUDIO_IDE_MUESTRAS_REAL=1 aquí).
+comprueba_muestras() {
+  local d="$datos/comprobar-audacity" f v k r
+  rm -rf "$d"; prepara_muestras "$d"
+  f="$d/config/Audacity/Audacity4.ini"
+  v=$(audacity --version 2>/dev/null </dev/null | awk '{print $NF; exit}')
+  for k in hasCompletedFirstLaunchSetup=true checkForUpdate=false sendAnonymousUsageInfo=false \
+    welcomeDialogShowOnStartup=false "welcomeDialogLastShownVersion=$v."; do
+    awk -v k="$k" '/^\[/ { s = $0 } s == "[application]" && $0 == k { hay = 1 } END { exit !hay }' "$f" ||
+      { echo "ide: app muestras: NO sale preconfigurada (falta $k en [application])"; return 1; }
+  done
+  if [ -n "${ESTUDIO_IDE_MUESTRAS_REAL:-}" ]; then
+    XDG_CONFIG_HOME="$d/config" XDG_DATA_HOME="$d/datos" XDG_CACHE_HOME="$d/cache" \
+      timeout "${ESTUDIO_IDE_ESPERA_MUESTRAS:-20}" audacity -d > "$d/registro" 2>&1 </dev/null
+    r=$(sed 's/\x1b\[[0-9;]*m//g' "$d/registro" |
+      grep -oE "audacity://(firstLaunchSetup|welcomedialog)|updates\.audacityteam\.org|muse://update[a-z/]*" | sort -u | tr '\n' ' ')
+    if ! grep -q "try open uri" "$d/registro"; then
+      echo "ide: app muestras: no se ha abierto (registro en $d/registro)"; return 1
+    elif [ -n "$r" ]; then
+      echo "ide: app muestras: NO sale preconfigurada, abre: $r"; return 1
+    fi
+    echo "ide: app muestras: abierta de verdad, sin asistente, sin bienvenida y sin buscar actualizaciones"
+  fi
+  echo "ide: app muestras: preconfigurada en .data/ide/audacity (sin asistente, sin bienvenida, sin buscar actualizaciones ni mandar datos de uso)"
+}
+
+# Escritorios (EWMH, el estándar de los gestores de ventanas; no depende de cuál): las apps gráficas a su escritorio,
+# y la terminal se queda sola en el suyo. ESTUDIO_APPS_ESCRITORIO: el número del escritorio (desde 0) o «no»; por
+# defecto, el siguiente al actual. Sin gestor EWMH (o con un solo escritorio), no se mueve nada.
+escritorio_apps() {
+  local v=${ESTUDIO_APPS_ESCRITORIO:-siguiente} n act
+  [ "$v" = no ] && return 1
+  wmctrl -m >/dev/null 2>&1 || return 1
+  n=$(wmctrl -d 2>/dev/null | wc -l); act=$(wmctrl -d 2>/dev/null | awk '$2 == "*" { print $1; exit }')
+  [ "$n" -gt 1 ] || return 1
+  if [ "$v" = siguiente ]; then echo $(( (${act:-0} + 1) % n )); return 0; fi
+  [[ $v =~ ^[0-9]+$ ]] && [ "$v" -lt "$n" ] || return 1
+  echo "$v"
+}
+
+# Las ventanas de un PID: su id de X, una por línea.
+ventanas_de() { wmctrl -l -p 2>/dev/null | awk -v p="$1" '$3 == p { print $1 }'; }
+
+titulo_rack="Estudio: el rack (Carla, las capas de instrumentos)"
+
+# Lo que hace «ide coloca PID APP [ESCRITORIO]» en segundo plano: espera (hasta 30 s) a que salgan las ventanas de la
+# app y las manda a su escritorio. A Carla, además, le pone y le mantiene el título (lo cambia él al conectarse).
+coloca() {
+  wmctrl -m >/dev/null 2>&1 || return 0
+  [ -z "${ESTUDIO_IDE_TRAZA:-}" ] || set -x
+  local pid=$1 app=$2 esc=${3:-} w ws="" t
+  for _ in $(seq 60); do
+    kill -0 "$pid" 2>/dev/null || return 0
+    ws=$(ventanas_de "$pid"); [ -n "$ws" ] && break
+    sleep 0.5
+  done
+  if [ -n "$esc" ]; then for w in $ws; do wmctrl -i -r "$w" -t "$esc"; done; fi
+  [ "$app" = carla ] || return 0
+  while kill -0 "$pid" 2>/dev/null; do
+    for w in $(ventanas_de "$pid"); do
+      t=$(wmctrl -l 2>/dev/null | awk -v w="$w" '$1 == w { $1 = $2 = $3 = ""; sub(/^ +/, ""); print; exit }')
+      case "$t" in Carla-Control*) wmctrl -i -r "$w" -N "$titulo_rack" ;; esac
+    done
+    sleep 2
+  done
 }
 
 # Las herramientas: las de terminal (también en el PATH de los panes) y las gráficas (también en nix develop).
@@ -183,6 +282,7 @@ case "${1:-}" in
       *) echo "ide: pane $nombre no existe" >&2; exit 2 ;;
     esac ;;
   abre) app_abre "${2:-}" ;;
+  coloca) coloca "${2:-}" "${3:-}" "${4:-}"; exit 0 ;;
   herramientas)
     if [ "${2:-}" = --comprobar ]; then comprueba_herramientas; exit; fi
     echo "De terminal (también en los panes de nix run .#ide): $terminal"
@@ -191,16 +291,17 @@ case "${1:-}" in
     exit 0 ;;
 esac
 
-modo=completo comprobar=no cancion="" sin=""
+modo=completo comprobar=no cancion="" sin="" solo_apps=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --terminal) modo=terminal ;;
     --full) modo=completo ;;
+    --solo-apps) solo_apps=si ;;
     --comprobar) comprobar=si ;;
     --sin) shift; sin=",${1:-},"; ;;
     --sin=*) sin=",${1#--sin=}," ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    -*) echo "ide: no conozco $1 (uso: nix run .#ide -- [--terminal] [--sin X,Y] [--comprobar] [CANCION])" >&2; exit 2 ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "ide: no conozco $1 (uso: nix run .#ide -- [--terminal] [--solo-apps] [--sin X,Y] [--comprobar] [CANCION])" >&2; exit 2 ;;
     *) cancion=$1 ;;
   esac
   shift
@@ -223,19 +324,30 @@ if [ "$comprobar" = si ]; then
     p=$(app_programa "$a")
     if ! q=$(del_flake "$p"); then echo "ide: app $a ($p) NO sale del flake"; mal=1; continue; fi
     if v=$(arranca "$q"); then echo "ide: app $a: $q (arranca: $v)"; else echo "ide: app $a: $q NO arranca"; mal=1; fi
+    if [ "$a" = muestras ]; then comprueba_muestras || mal=1; fi
   done
   [ "$modo" = terminal ] && echo "ide: modo terminal: sin apps gráficas"
+  if q=$(del_flake wmctrl); then echo "ide: escritorios: $q"; else echo "ide: escritorios: wmctrl NO sale del flake"; mal=1; fi
+  if [ -n "$elegidas" ]; then
+    if esc=$(escritorio_apps); then echo "ide: escritorios: las apps irían al escritorio $esc (ESTUDIO_APPS_ESCRITORIO)"
+    else echo "ide: escritorios: no muevo las apps (sin gestor de ventanas EWMH, con un solo escritorio o ESTUDIO_APPS_ESCRITORIO=no)"; fi
+  fi
   [ "$mal" -eq 0 ] && echo "ide: comprobado (modo $modo)"
   exit $mal
 fi
 
 # El estudio: si no está levantado, en segundo plano (sin terminal, process-compose va sin TUI).
-if ! levantado; then
+if [ "$solo_apps" = no ] && ! levantado; then
   echo "ide: levanto el estudio (nix run .#dev) en segundo plano; su registro, en .data/ide/dev.log" >&2
   setsid "$ESTUDIO_DEV" -t=false > "$datos/dev.log" 2>&1 < /dev/null &
 fi
 
 # Las apps gráficas, sin duplicar: si su PID guardado sigue vivo y es el mismo programa, no se abre otra.
+esc=""
+if [ -n "$elegidas" ]; then
+  if esc=$(escritorio_apps); then echo "ide: las apps gráficas, al escritorio $esc (ESTUDIO_APPS_ESCRITORIO=N o no)" >&2
+  else esc=""; fi
+fi
 for a in $elegidas; do
   pidf="$datos/$a.pid"
   if [ -f "$pidf" ] && pid=$(cat "$pidf") && [ -d "/proc/$pid" ] &&
@@ -245,8 +357,10 @@ for a in $elegidas; do
   # En su propia sesión (setsid): sobrevive a la terminal que lanzó ide.
   setsid "$ESTUDIO_IDE_BIN" abre "$a" > "$datos/$a.log" 2>&1 < /dev/null &
   echo $! > "$pidf"
+  setsid "$ESTUDIO_IDE_BIN" coloca "$!" "$a" "$esc" > "$datos/$a.coloca.log" 2>&1 < /dev/null &
   echo "ide: abro $a (registro en .data/ide/$a.log)" >&2
 done
+[ "$solo_apps" = si ] && exit 0
 
 kdlf="$datos/estudio.kdl"
 genera_layout "$cancion" no > "$kdlf"
