@@ -208,12 +208,15 @@
         };
         prueba = guion "prueba" ./estudio/test.sh
           [ superdirtArranque rack grabar grabarCancion compas pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo
-            pkgs.sox pkgs.gawk pkgs.gnugrep pkgs.util-linux ]
+            pkgs.sox pkgs.gawk pkgs.gnugrep pkgs.util-linux
+            red mesa pkgs.pipewire pkgs.wireplumber pkgs.alsa-utils ]
           {
             ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
             # Tidal, para la prueba de Link (dos Tidal que comparten el tempo).
             ESTUDIO_GHCI = "${ghcTidal}/bin/ghci";
             ESTUDIO_BOOT = "${bootTidal}";
+            # Dos PipeWire de mentira para la prueba de .#enviar y .#recibir.
+            ESTUDIO_RED_PRUEBA_CONF = ./estudio/red-prueba.conf;
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
           };
         tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
@@ -243,6 +246,12 @@
             FONTCONFIG_FILE = fuentes;
           };
         grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
+        # .#mesa: el crossfader de los dos platos (el de aquí y el que llega por la red), con teclado o un mando MIDI.
+        mesa = guion "mesa" ./estudio/mesa.sh [ pkgs.pipewire pkgs.jq pkgs.gawk pkgs.gnugrep pkgs.alsa-utils ] { };
+        # .#enviar y .#recibir: el audio del estudio de un portátil a otro por la red privada (ROC, de PipeWire).
+        red = guion "red" ./estudio/red.sh [ pkgs.pipewire pkgs.gawk pkgs.gnugrep pkgs.iproute2 ] {
+          ESTUDIO_PIPEWIRE = "${pkgs.pipewire}/bin/pipewire";
+        };
         piano = guion "piano" ./estudio/piano.sh [ pkgs.fluidsynth pkgs.vmpk pkgs.alsa-utils ] {
           ESTUDIO_SOUNDFONT = "${pkgs.soundfont-ydp-grand}/share/soundfonts/YDP-GrandPiano.sf2";
         };
@@ -391,6 +400,11 @@
           # La canción de punta a punta en un ogg masterizado (-14 LUFS, -1 dBTP).
           grabar = { type = "app"; program = "${e.grabarCancion}/bin/grabar-cancion"; };
           directo = enLaRaiz pkgs "directo" ''exec ${e.directo}/bin/directo "$@"'';
+          # El audio del estudio a otro portátil, y el del otro aquí, por la red privada.
+          enviar = enLaRaiz pkgs "enviar" ''exec ${e.red}/bin/red enviar "$@"'';
+          recibir = enLaRaiz pkgs "recibir" ''exec ${e.red}/bin/red recibir "$@"'';
+          # La mesa: el volumen del plato A (el de aquí) y del B (el de .#recibir), con un crossfader.
+          mesa = enLaRaiz pkgs "mesa" ''exec ${e.mesa}/bin/mesa "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };

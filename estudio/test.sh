@@ -389,3 +389,157 @@ else
   echo "test: Link: el Tidal con Link tiene cps ${con:-?} (el otro puso 0.6) y el de sin Link ${sin:-?} (no tiene que seguirlo)"
   tail -n 5 "$tmp/link-a.log" "$tmp/link-b.log" "$tmp/link-c.log"; exit 1
 fi
+
+# .#enviar y .#recibir: dos PipeWire de mentira (estudio/red-prueba.conf, sin tarjeta, cada uno con su
+# PIPEWIRE_RUNTIME_DIR y un WirePlumber sin hardware), uno manda y el otro recibe por ROC en 127.0.0.1. Lo que se
+# manda es un tono (en vez del limitador, ESTUDIO_ENVIAR_PUERTOS); lo que se le enchufa de más al envío (un «micro»),
+# fuera; y una IP que no es de una red privada, nada.
+red_pids=()
+# Su carpeta, corta: la ruta del enchufe de PipeWire no puede pasar de 108 caracteres.
+red=$(mktemp -d /tmp/estudio-red.XXXXXX)
+limpia_red() {
+  for p in "${red_pids[@]}"; do kill "$p" 2>/dev/null; done
+  # Solo los suyos: un «wait» sin más esperaría también al JACK y al estudio, que se paran después (se colgaría).
+  wait "${red_pids[@]}" 2>/dev/null
+  rm -rf "$red"
+  limpia_platos
+}
+trap limpia_red EXIT
+export ESTUDIO_PUERTO_RED=$((ESTUDIO_PUERTO + 400))
+# (PIPEWIRE_REMOTE, el de su carpeta: el de arriba apunta a ninguna parte para que nada llegue al PipeWire del sistema.)
+en() { local x=$1; shift; PIPEWIRE_RUNTIME_DIR="$red/$x" PIPEWIRE_REMOTE=pipewire-0 ESTUDIO_DATA="$red/$x/datos" "$@"; }
+for x in a b; do
+  mkdir -p "$red/$x/estado" "$red/$x/config" "$red/$x/datos"
+  en "$x" pipewire -c "$ESTUDIO_RED_PRUEBA_CONF" >"$red/$x/pipewire.log" 2>&1 &
+  red_pids+=($!)
+done
+sleep 1
+for x in a b; do
+  en "$x" env XDG_STATE_HOME="$red/$x/estado" XDG_CONFIG_HOME="$red/$x/config" DBUS_SESSION_BUS_ADDRESS=disabled: \
+    wireplumber -p policy >"$red/$x/wireplumber.log" 2>&1 &
+  red_pids+=($!)
+done
+sleep 1
+if salida=$(en a red enviar 203.0.113.7 2>&1); then
+  echo "test: enviar manda a una IP pública (203.0.113.7): $salida"; exit 1
+fi
+case "$salida" in
+  *"no es una IP de una red privada"*) echo "test: enviar no manda fuera de la red privada (203.0.113.7)" ;;
+  *) echo "test: enviar con 203.0.113.7 no dice por qué no manda: $salida"; exit 1 ;;
+esac
+sox -n -r 48000 -c 2 -b 16 "$red/tono.wav" synth 15 sine 440 vol 0.5
+sox -n -r 48000 -c 2 -b 16 "$red/micro.wav" synth 15 sine 1000 vol 0.5
+en b red recibir 127.0.0.1 --sin-conectar >"$red/recibir.log" 2>&1 &
+red_pids+=($!)
+en a pw-cat --playback -P '{ node.autoconnect = false node.name = tono }' "$red/tono.wav" >"$red/tono.log" 2>&1 &
+red_pids+=($!)
+en a pw-cat --playback -P '{ node.autoconnect = false node.name = micro }' "$red/micro.wav" >"$red/micro.log" 2>&1 &
+red_pids+=($!)
+for _ in $(seq 50); do
+  en a pw-link -o 2>/dev/null | grep -qxF "micro:output_FR" && en a pw-link -o 2>/dev/null | grep -qxF "tono:output_FR" && grep -q "^recibir: escucho" "$red/recibir.log" && break
+  sleep 0.1
+done
+en a env ESTUDIO_ENVIAR_PUERTOS="tono:output_FL,tono:output_FR" red enviar 127.0.0.1 >"$red/enviar.log" 2>&1 &
+red_pids+=($!)
+for _ in $(seq 50); do grep -q "^enviar: mando" "$red/enviar.log" && break; sleep 0.1; done
+if ! grep -q "^enviar: mando" "$red/enviar.log"; then
+  echo "test: enviar no arranca:"; tail -n 5 "$red/enviar.log" "$red/recibir.log"; exit 1
+fi
+en a pw-link micro:output_FL estudio-enviar:send_FL >/dev/null 2>&1
+en b pw-record -P '{ node.autoconnect = false node.name = grabador }' --channels 2 "$red/llega.wav" >"$red/grabador.log" 2>&1 &
+grabador=$!
+red_pids+=("$grabador")
+for _ in $(seq 50); do en b pw-link -i 2>/dev/null | grep -qxF "grabador:input_FR" && break; sleep 0.1; done
+en b pw-link estudio-recibir:receive_FL grabador:input_FL >/dev/null 2>&1
+en b pw-link estudio-recibir:receive_FR grabador:input_FR >/dev/null 2>&1
+sleep 5
+kill "$grabador" 2>/dev/null; wait "$grabador" 2>/dev/null
+if grep -qF "enviar: desenchufo micro:output_FL -> estudio-enviar:send_FL" "$red/enviar.log" &&
+   ! en a pw-link -l 2>/dev/null | grep -A3 -xF "estudio-enviar:send_FL" | grep -qF "micro:"; then
+  echo "test: enviar desenchufa lo que no es el limitador (un micro enchufado a mano)"
+else
+  echo "test: enviar deja que le enchufen un micro:"; cat "$red/enviar.log"; en a pw-link -l; exit 1
+fi
+# Los últimos segundos (tras desenchufar el micro): solo el tono, a 0.5; con el micro dentro, cerca de 1.
+pico=$(sox "$red/llega.wav" -n trim 2 stat 2>&1 | awk '/^Maximum amplitude/ { print $3 }')
+if awk -v p="${pico:-0}" 'BEGIN { exit !(p > 0.3 && p < 0.7) }'; then
+  echo "test: enviar y recibir: el audio llega por la red (ROC, pico $pico)"
+else
+  echo "test: enviar y recibir: no llega el tono solo (pico ${pico:-?}; tiene que ser 0.5):"; tail -n 5 "$red/enviar.log" "$red/recibir.log" "$red/b/datos/red/recibir.log"; exit 1
+fi
+# .#mesa, en el PipeWire de mentira de antes (el a): dos platos (dos tonos: el A a 0.5 y el B a 0.25), un altavoz de
+# .#mesa, en el PipeWire de mentira de antes (el a): dos platos (dos tonos: 440 Hz el A, 1000 Hz el B), un altavoz de
+# mentira (un null sink, Audio/Sink) y el plato A enchufado directo a él. Con la mesa abierta, el A va por la mesa y no
+# directo; «b» deja solo el B en el altavoz; el mando MIDI (CC 1 a 64) pone el fader en el centro; y al salir, el A
+# vuelve a ir directo al altavoz.
+sox -n -r 48000 -c 2 -b 16 "$red/plato-a.wav" synth 40 sine 440 vol 0.5
+sox -n -r 48000 -c 2 -b 16 "$red/plato-b.wav" synth 40 sine 1000 vol 0.25
+en a pw-cli create-node adapter '{ factory.name = support.null-audio-sink node.name = altavoz media.class = Audio/Sink
+  audio.position = [ FL FR ] object.linger = true monitor.channel-volumes = true }' >/dev/null 2>&1
+for x in a b; do
+  en a pw-cat --playback -P "{ node.autoconnect = false node.name = plato-$x }" "$red/plato-$x.wav" >"$red/plato-$x.log" 2>&1 &
+  red_pids+=($!)
+done
+for _ in $(seq 50); do en a pw-link -o 2>/dev/null | grep -qxF "plato-b:output_FR" && break; sleep 0.1; done
+en a pw-link plato-a:output_FL altavoz:playback_FL >/dev/null 2>&1
+en a pw-link plato-a:output_FR altavoz:playback_FR >/dev/null 2>&1
+directo_a() { en a pw-link -l 2>/dev/null | grep -A4 -xF "plato-a:output_FL" | grep -qF -- "|-> altavoz:playback_FL"; }
+directo_a || { echo "test: mesa: no puedo enchufar el plato A al altavoz de mentira"; en a pw-link -l; exit 1; }
+rm -f "$red/teclas"; mkfifo "$red/teclas"
+exec 4<>"$red/teclas"
+en a env ESTUDIO_MESA_A="plato-a:output_FL,plato-a:output_FR" ESTUDIO_MESA_B="plato-b:output_FL,plato-b:output_FR" \
+  mesa --midi <"$red/teclas" >"$red/mesa.log" 2>&1 &
+mesa_pid=$!
+red_pids+=("$mesa_pid")
+espera_mesa() { for _ in $(seq 50); do grep -qF "$1" "$red/mesa.log" && return 0; sleep 0.1; done; return 1; }
+# Lo que suena en el altavoz de mentira (su monitor), 2 s: la frecuencia y el pico.
+escucha() {
+  local w="$red/escucha-$1.wav" g
+  en a pw-record -P "{ node.autoconnect = false node.name = escucha-$1 }" --channels 2 "$w" >/dev/null 2>&1 &
+  g=$!
+  for _ in $(seq 50); do en a pw-link -i 2>/dev/null | grep -qxF "escucha-$1:input_FL" && break; sleep 0.1; done
+  en a pw-link altavoz:monitor_FL "escucha-$1:input_FL" >/dev/null 2>&1
+  en a pw-link altavoz:monitor_FR "escucha-$1:input_FR" >/dev/null 2>&1
+  sleep 2.5; kill "$g" 2>/dev/null; wait "$g" 2>/dev/null
+  sox "$w" -n trim 0.5 stat 2>&1 | awk '/Maximum amplitude/ { print $3 + 0 }'
+}
+if ! espera_mesa "mesa: fader 0/20: A 1.000, B 0.000"; then
+  echo "test: mesa no arranca:"; cat "$red/mesa.log"; exit 1
+fi
+sleep 1
+if directo_a; then echo "test: mesa: el plato A sigue directo al altavoz con la mesa abierta"; en a pw-link -l; exit 1; fi
+pico=$(escucha a)
+if awk -v p="$pico" 'BEGIN { exit !(p > 0.4 && p < 0.6) }'; then
+  echo "test: mesa: con el fader en A, en el altavoz suena el plato A (pico $pico) y no va directo, sino por la mesa"
+else
+  echo "test: mesa: con el fader en A, en el altavoz el pico es $pico (tenía que ser 0.5, el A solo)"; cat "$red/mesa.log"; exit 1
+fi
+echo b >&4
+espera_mesa "mesa: fader 20/20: A 0.000, B 1.000" || { echo "test: mesa: «b» no mueve el fader:"; cat "$red/mesa.log"; exit 1; }
+sleep 0.5
+pico=$(escucha b)
+if awk -v p="$pico" 'BEGIN { exit !(p > 0.15 && p < 0.35) }'; then
+  echo "test: mesa: con «b», solo el plato B (pico $pico)"
+else
+  echo "test: mesa: con «b», en el altavoz el pico es $pico (tenía que ser 0.25, el B solo)"; cat "$red/mesa.log"; exit 1
+fi
+puerto_midi=""
+for _ in $(seq 50); do
+  puerto_midi=$(sed -n 's/^mesa: MIDI: escucho en el puerto ALSA //p' "$red/mesa.log" | head -1)
+  [ -n "$puerto_midi" ] && break; sleep 0.1
+done
+aseqsend -p "$puerto_midi:0" "B0 01 40" >/dev/null 2>&1
+if espera_mesa "mesa: fader 10/20: A 0.707, B 0.707"; then
+  echo "test: mesa: el mando MIDI (CC 1) mueve el fader: al centro, A y B a 0.707"
+else
+  echo "test: mesa: el mando MIDI no mueve el fader (puerto ${puerto_midi:-?}):"; cat "$red/mesa.log"; exit 1
+fi
+echo q >&4
+for _ in $(seq 50); do kill -0 "$mesa_pid" 2>/dev/null || break; sleep 0.1; done
+exec 4>&-
+if kill -0 "$mesa_pid" 2>/dev/null; then echo "test: mesa: «q» no la cierra"; exit 1; fi
+if directo_a; then
+  echo "test: mesa: al salir, el plato A vuelve a ir directo al altavoz"
+else
+  echo "test: mesa: al salir, el plato A no vuelve al altavoz"; en a pw-link -l; exit 1
+fi

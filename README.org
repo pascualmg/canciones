@@ -61,6 +61,12 @@ Dos estudios a la vez en el mismo ordenador (los platos de una mesa de DJ): =EST
 =ESTUDIO_LINK=1=, Tidal comparte el tempo por Ableton Link con quien esté en la red (otro estudio, Ableton, un
 móvil). Los puertos y los nombres de cada plato, en la cabecera de =estudio/plato.sh=.
 
+De un portátil a otro, por la red privada (la de casa o una VPN): =nix run .#recibir -- IP= en el que escucha (una IP
+suya; abre en su cortafuegos los UDP 10001-10003) y =nix run .#enviar -- IP= en el que toca (la IP del otro). Va con
+ROC, el módulo de PipeWire; solo a IP privadas y solo la salida del limitador, nunca el micro. Y =nix run .#mesa= es el
+crossfader de los dos platos (el de aquí y el que llega por la red): ← →, =a=, =b=, =1=-=9= y =q=; con =-- --midi=, un
+mando MIDI (CC 1). Detalles en la cabecera de =estudio/red.sh= y =estudio/mesa.sh=.
+
 * Cómo se toca
 
 - *Strudel*: pega el =.js= en [[https://strudel.cc][strudel.cc]] y Ctrl+Enter.

@@ -14,6 +14,7 @@
 #   ESTUDIO_PUERTO_SCSYNTH   el de scsynth (57110)
 #   ESTUDIO_PUERTO_TIDAL     el de los controles de Tidal (6010)
 #   ESTUDIO_PUERTO_RACK      el OSC de Carla, el de nix run .#rack (22752)
+#   ESTUDIO_PUERTO_RED       el primero de los tres UDP de .#enviar y .#recibir (ROC: audio, reparación y control; 10001)
 # Y, siempre del plato (no se fijan a mano): ESTUDIO_SUFIJO («» o «-X») y ESTUDIO_SC_JACK, el nombre del cliente
 # JACK de SuperDirt (SuperCollider o SuperCollider-X).
 #
@@ -37,6 +38,7 @@ _plato_pon ESTUDIO_PUERTO 57120
 _plato_pon ESTUDIO_PUERTO_SCSYNTH 57110
 _plato_pon ESTUDIO_PUERTO_TIDAL 6010
 _plato_pon ESTUDIO_PUERTO_RACK 22752
+_plato_pon ESTUDIO_PUERTO_RED 10001
 if [ -z "${ESTUDIO_DATA:-}" ] || [ "$ESTUDIO_DATA" = "$(_plato_datos "${ESTUDIO_PLATO_DE:-$ESTUDIO_PLATO}")" ]; then
   ESTUDIO_DATA=$(_plato_datos "$ESTUDIO_PLATO")
 fi

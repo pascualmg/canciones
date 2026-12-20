@@ -69,6 +69,10 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     con sus puertos (+100), `.data/plato-b/` y `-b` en sus nombres de JACK (`limitador-b`). Con
     `ESTUDIO_LINK=1`, Tidal comparte el tempo por Ableton Link (detalles en `estudio/plato.sh` y
     `estudio/boot-tidal.ghci`).
+    Entre dos portátiles: `nix run .#enviar -- IP` / `.#recibir -- IP` (ROC por la red privada, solo
+    el limitador) y `nix run .#mesa` (crossfader del plato de aquí y el de la red; con `--midi`, un
+    mando). La mesa de `estudio/mesa.sh` cambia el volumen del audio; la de `herramientas/mesa.sh`
+    manda a Tidal (`cF`): son dos cosas distintas.
 - **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es Spacemacs de verdad, fijado en
   el flake, con la configuración del repo (`estudio/spacemacs.d/`: sus capas, la portada con las
   canciones y una capa `estudio` propia) y todos sus paquetes desde Nix: no baja nada, no lee ni
