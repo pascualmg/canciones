@@ -1,4 +1,5 @@
 *.wav
+!samples/**/*.wav
 *.flac
 *.mp4
 *.ogg
