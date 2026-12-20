@@ -240,6 +240,34 @@
           };
         });
 
+        # nix run .#dev: el panel del estudio, en la raíz del proyecto.
+        estudioDev = pkgs.writeShellScriptBin "dev" ''
+          mkdir -p .data
+          echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}), tidal (lee .data/tidal.in: nix run .#tocar)," >&2
+          echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack) y cables (JACK)" >&2
+          echo "dev: el registro del panel, en .data/process-compose.log; salir con Ctrl+C" >&2
+          exec ${pkgs.process-compose}/bin/process-compose up -f ${panel} \
+            -U -u .data/process-compose.sock -L .data/process-compose.log "$@"
+        '';
+
+        # Las herramientas del estudio. De terminal: también en el PATH de los panes de nix run .#ide. Gráficas:
+        # también en nix develop; ide abre algunas (cables, medidor, visualizador, muestras y Carla).
+        herramientasTerminal = [
+          pkgs.zellij pkgs.fish pkgs.cava pkgs.process-compose pkgs.pulsemixer pkgs.pipewire pkgs.pipewire.jack
+          pkgs.pulseaudio pkgs.sox pkgs.coreutils pkgs.util-linux pkgs.gnused pkgs.gnugrep pkgs.gawk
+        ];
+        herramientasGraficas = [
+          pkgs.qpwgraph pkgs.ebumeter pkgs.sonic-visualiser pkgs.projectm-sdl-cpp pkgs.audacity pkgs.samplv1
+          pkgs.drumkv1 pkgs.hydrogen pkgs.carla
+        ];
+        ide = pkgs.writeShellScriptBin "ide" ''
+          export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas)}
+          export ESTUDIO_IDE_BIN="$0" ESTUDIO_EDITOR=${editor}/bin/editor ESTUDIO_DEV=${estudioDev}/bin/dev
+          export ESTUDIO_RACK_BIN=${rack}/bin/rack ESTUDIO_IDE_KDL=${./estudio/ide.kdl}
+          export ESTUDIO_ZELLIJ_CONF=${./estudio/zellij.kdl} ESTUDIO_CAVA_CONF=${./estudio/cava.conf}
+          exec ${pkgs.bash}/bin/bash ${./estudio/ide.sh} "$@"
+        '';
+
         editorSimple = pkgs.writeShellScriptBin "editor-simple" ''
           export PATH=${lib.makeBinPath [ ghcTidal pkgs.git ]}:$PATH
           export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
@@ -300,14 +328,11 @@
     {
       apps = paraCada (pkgs:
         let e = estudio pkgs; in {
-          dev = enLaRaiz pkgs "dev" ''
-            mkdir -p .data
-            echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}), tidal (lee .data/tidal.in: nix run .#tocar)," >&2
-            echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack) y cables (JACK)" >&2
-            echo "dev: el registro del panel, en .data/process-compose.log; salir con Ctrl+C" >&2
-            exec ${pkgs.process-compose}/bin/process-compose up -f ${e.panel} \
-              -U -u .data/process-compose.sock -L .data/process-compose.log "$@"
-          '';
+          dev = enLaRaiz pkgs "dev" ''exec ${e.estudioDev}/bin/dev "$@"'';
+          # El estudio entero: zellij con el layout (agente, editor, panel y cava) y las apps gráficas; --terminal,
+          # solo zellij; --comprobar, sin abrir nada.
+          ide = enLaRaiz pkgs "ide" ''exec ${e.ide}/bin/ide "$@"'';
+          herramientas = enLaRaiz pkgs "herramientas" ''exec ${e.ide}/bin/ide herramientas "$@"'';
           tocar = { type = "app"; program = "${e.tocar}/bin/tocar"; };
           "rec" = { type = "app"; program = "${e.grabar}/bin/grabar"; };
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
@@ -323,7 +348,7 @@
 
       packages = paraCada (pkgs:
         let e = estudio pkgs; in {
-          inherit (e) superdirtArranque comprobar editor editorSimple piano rack;
+          inherit (e) superdirtArranque comprobar editor editorSimple piano rack ide estudioDev;
           default = e.superdirtArranque;
         });
 
@@ -354,7 +379,7 @@
           # El estudio entero se construye (SuperDirt, Dirt-Samples, sc3-plugins, el editor y las herramientas).
           estudio = pkgs.symlinkJoin {
             name = "estudio";
-            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.editorSimple e.piano e.rack ];
+            paths = [ e.superdirtArranque e.prueba e.tocar e.grabar e.editor e.editorSimple e.piano e.rack e.ide ];
           };
         });
 
@@ -373,7 +398,7 @@
               pkgs.mixxx # mezclar los WAV
               pkgs.ffmpeg # medir y masterizar
               pkgs.pipewire.jack
-            ];
+            ] ++ e.herramientasTerminal ++ e.herramientasGraficas;
           };
         });
     };

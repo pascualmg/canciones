@@ -1,0 +1,31 @@
+// El layout de nix run .#ide: a la izquierda, el agente o la shell; a la derecha, el editor con la canción, el panel
+// del estudio (process-compose) y el visualizador (cava). ide.sh rellena las marcas @...@ y cada pane lanza
+// «ide pane NOMBRE», que solo usa programas del flake.
+layout {
+    cwd "@RAIZ@"
+    tab name="estudio" focus=true {
+        pane size=1 borderless=true {
+            plugin location="compact-bar"
+        }
+        pane split_direction="vertical" {
+            pane name="agente" size="50%" focus=true command="@PANE@" {
+                args "agente" "@AGENTE@"
+                @SUSPENDIDO@
+            }
+            pane size="50%" split_direction="horizontal" {
+                pane name="editor" size="50%" command="@PANE@" {
+                    args "editor" "@CANCION@"
+                    @SUSPENDIDO@
+                }
+                pane name="panel" size="25%" command="@PANE@" {
+                    args "panel"
+                    @SUSPENDIDO@
+                }
+                pane name="cava" size="25%" command="@PANE@" {
+                    args "cava"
+                    @SUSPENDIDO@
+                }
+            }
+        }
+    }
+}

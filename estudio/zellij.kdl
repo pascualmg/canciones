@@ -1,0 +1,4 @@
+// La configuración de zellij del estudio (nix run .#ide): la de zellij de fábrica, sin avisos al arrancar. No se lee
+// la del usuario.
+show_startup_tips false
+show_release_notes false
