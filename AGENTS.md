@@ -31,6 +31,7 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     secciones), `setcps`, `seccion`, programas y bends a su sitio y `resetCycles`. Pasa `.#check`.
   - `nix run .#rack -- --probar "Categoria/Patch"` toca una frase con ese patch de Surge XT, aparte del rack:
     para elegir patch antes de ponerlo en `instrumentos` (si no existe, dice los parecidos).
+  - `nix run .#strudel-url -- strudel/x.js` da el enlace de Strudel con el código dentro (no sube nada).
   - `nix run .#rec -- fichero.wav` graba la salida del estudio (los puertos del limitador del rack, o los de SuperDirt
     sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar).
   - `nix run .#grabar -- tidal/x.tidal [-o x.ogg]`: la canción de punta a punta en un ogg masterizado. Graba,

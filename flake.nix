@@ -257,6 +257,8 @@
           # ESTUDIO_REC_PISTAS (.#grabar --pistas): las capas de Surge XT, de «instrumentos».
           ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
         };
+        # .#strudel-url FICHERO.js: el enlace de Strudel con el código dentro (base64 y encodeURIComponent).
+        strudelUrl = guion "strudel-url" ./estudio/strudel-url.sh [ pkgs.coreutils pkgs.gnused ] { };
         # .#nueva NOMBRE: una canción desde la plantilla (cabecera, setcps, seccion, programas y bends, resetCycles).
         nueva = guion "nueva" ./estudio/nueva.sh [ pkgs.gawk ] {
           ESTUDIO_PLANTILLA = ./estudio/nueva.plantilla;
@@ -423,6 +425,8 @@
           mesa = enLaRaiz pkgs "mesa" ''exec ${e.mesa}/bin/mesa "$@"'';
           # Una canción nueva desde la plantilla, en tidal/.
           nueva = enLaRaiz pkgs "nueva" ''exec ${e.nueva}/bin/nueva "$@"'';
+          # El enlace de Strudel de un .js (el código, dentro del enlace).
+          strudel-url = enLaRaiz pkgs "strudel-url" ''exec ${e.strudelUrl}/bin/strudel-url "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
@@ -457,6 +461,24 @@
             done
             if ${e.nueva}/bin/nueva de-prueba 2>/dev/null; then echo "nueva: pisa una canción que ya existe"; exit 1; fi
             echo "nueva: la plantilla pasa check, con su cabecera, y no pisa"
+            touch $out
+          '';
+          # .#strudel-url: el enlace de un código conocido es el que da Strudel, y uno largo y con tildes vuelve
+          # entero al deshacerlo (sin cortes de línea en el base64).
+          strudel-url = pkgs.runCommand "strudel-url" { nativeBuildInputs = [ pkgs.coreutils pkgs.gnused ]; } ''
+            printf 's("bd sd")' > corta.js
+            url=$(${e.strudelUrl}/bin/strudel-url corta.js)
+            [ "$url" = "https://strudel.cc/#cygiYmQgc2QiKQ%3D%3D" ] || { echo "strudel-url: da «$url»"; exit 1; }
+            echo "// ???~~~" > larga.js
+            for i in $(seq 40); do echo "// línea $i: ñandú, acción y canción"; done >> larga.js
+            echo 'note("c e g").s("piano").room(0.5) // ¿sí? ~>>' >> larga.js
+            # Su base64 lleva + y / (y =): los tres tienen que salir escapados.
+            [ "$(base64 -w0 larga.js | tr -dc '+/=' | fold -w1 | sort -u | tr -d '\n')" = "+/=" ] || { echo "strudel-url: la prueba no tiene + / ="; exit 1; }
+            url=$(${e.strudelUrl}/bin/strudel-url larga.js)
+            case "''${url#*#}" in *[!A-Za-z0-9%]*) echo "strudel-url: el enlace lleva caracteres sin escapar"; exit 1 ;; esac
+            printf '%s' "''${url#*#}" | sed 's/%2B/+/g; s|%2F|/|g; s/%3D/=/g' | base64 -d > vuelta.js
+            cmp larga.js vuelta.js || { echo "strudel-url: el código no vuelve entero"; exit 1; }
+            echo "strudel-url: el enlace de s(\"bd sd\") es el de Strudel y uno largo con tildes vuelve entero"
             touch $out
           '';
           # Las canciones son los tests del proyecto: cada .tidal evalúa, sin sonar (en el sandbox no hay audio).
