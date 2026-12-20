@@ -1,0 +1,67 @@
+#+TITLE: Publicar las canciones en Spotify (y en las demás)
+#+DATE: 2026-12-20
+
+Esta nota explica cómo se publica y qué cuesta. Por ahora no hemos publicado nada: las canciones viven en el blog.
+
+Las cifras son orientativas (dic-2026) y cambian a menudo: compruébalas en la web de cada servicio antes de decidir.
+
+* Cómo se llega a Spotify
+
+A Spotify no se sube nada directamente. Se usa una *distribuidora*, que manda la canción a la vez a Spotify, Apple
+Music, YouTube Music, TikTok, Deezer, etc. Las hay de dos tipos:
+
+| Tipo        | Ejemplos              | Qué pagas                                | Qué cobras              |
+|-------------+-----------------------+------------------------------------------+-------------------------|
+| Gratis      | RouteNote (plan free) | Nada                                     | ~85 % (ellos ~15 %)     |
+| Cuota anual | DistroKid             | ~20-25 € al año, subes las que quieras   | 100 %                   |
+| Por canción | CD Baby, TuneCore     | Un pago por canción o por disco          | 100 % o casi            |
+
+Para empezar, mejor una *gratis*: si no se escucha, no pierdes nada. Si algún día se escucha mucho, se pasa a una de
+cuota.
+
+* ¿Se gana dinero?
+
+Poco, siendo realistas:
+
+- Spotify paga del orden de *0,3 céntimos por reproducción*, según el país del oyente y si es de pago: unos 3 € por
+  cada mil escuchas.
+- Desde 2024, una canción necesita *1.000 reproducciones en 12 meses* para empezar a generar algo. Por debajo, cero.
+
+Tiene sentido por estar ahí, por enseñarla y por si pega. Para ganar dinero, no.
+
+* Cómo va una gratis (ejemplo: RouteNote)
+
+1. Alta en su web: email, nombre de artista y una forma de cobro (PayPal o banco).
+2. Subir la canción: el WAV, la portada, el título, el género y los créditos. El código ISRC de cada canción lo dan
+   ellos gratis.
+3. La revisan unos días y la mandan a todas las tiendas.
+4. Si se escucha, se reparte (85/15) y se cobra al llegar a un mínimo.
+5. La canción sigue siendo tuya: se puede retirar o pasar a otro plan cuando quieras.
+
+* Qué tiene que estar listo (el «paquete de lanzamiento»)
+
+- *Audio*: WAV a 44,1 kHz y 16 o 24 bits. Nuestro máster es de 48 kHz a -14 LUFS (lo que piden las plataformas):
+  solo hay que remuestrearlo, por ejemplo con
+  =ffmpeg -i wav/X.wav -ar 44100 -c:a pcm_s24le lanzamiento/X.wav=. La canción entera, sin bucle ni silencios largos.
+- *Portada*: cuadrada, 3000×3000 px, sin logos de tiendas, sin URLs y sin texto que no sea el título o el artista.
+- *Datos*: nombre de artista (siempre el mismo), título, género, autor de la música y de la letra (aquí no hay letra),
+  y si es explícita.
+- *IA*: las distribuidoras y Spotify preguntan si se ha usado. Se dice tal cual: la música es de Pascual y el código lo
+  escribe con un agente (Cecilio).
+
+* Antes de publicar: los derechos de cada sonido
+
+Una canción solo se puede vender si todo lo que suena se puede usar comercialmente. Repaso por pieza (*por
+comprobar* las licencias exactas antes del primer lanzamiento):
+
+- *Surge XT* (los sintes del rack): software libre. El sonido que sale es tuyo.
+- *Muestras de SuperDirt* (=bd=, =sn=, =909=…): vienen de muchas fuentes con licencias distintas. Hay que revisar las
+  que use cada canción o cambiarlas por muestras CC0.
+- *Muestras propias* (=samples/=, como el lápiz o la pluma): CC0 o grabadas por nosotros, sin problema.
+- *Soundfonts GM de Strudel* (las guitarras de «No mires abajo»): revisar la licencia del banco de sonidos.
+- *Referencias*: inspirarse en una canción (tempo, energía, instrumentos) está bien. Copiar su melodía o su letra, no.
+
+* Lo que hace cada uno
+
+- *El compositor (Cecilio)*: el paquete (WAV a 44,1k, la portada y los textos) y el repaso de licencias.
+- *Pascual*: elegir la distribuidora, darse de alta, los datos de cobro y el clic de enviar.

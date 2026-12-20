@@ -72,6 +72,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 * Clases
 
 - =clases/=: la lección capa a capa, del bombo a la canción.
+- =clases/publicar-en-spotify.org=: cómo se publica una canción en Spotify y demás, qué cuesta, qué se gana y qué hay que tener listo.
 
 * Samples propios
 
