@@ -58,11 +58,11 @@ let intro = [
 
 -- TECNO: la nave
 let tecno = [
-      ("bombo",     s "909*4" # orbit 1 # gain 1.2 # shape 0.4),
+      ("bombo",     s "909*4" # orbit 1 # gain 1.35 # shape 0.5),
       ("palmas",    s "~ cp ~ cp" # gain 0.8 # room 0.3),
       ("charles",   s "~ hh ~ hh ~ hh ~ hh" # gain 0.8),
       ("ruido",     s "hh*16" # gain (range 0.3 0.55 $ fast 2 sine) # hpf 7000),
-      ("bajo",      mi (-24) (prog + "[~ 0 0 0]*4") # s "bajo" # legato 0.3 # gain 1.05),
+      ("bajo",      mi (-24) (prog + "[~ 0 0 0]*4") # s "bajo" # legato 0.3 # gain 1.25),
       ("arpegio",   mask "<f!4 t!12>" $ mi 12 (prog + "<[0 3 7 3 0 3 8 3] [0 3 7 3 0 5 8 7]>") # s "arpegio" # sustain 0.1 # gain 0.7),
       ("industria", sometimesBy 0.4 (# speed 0.5) $ s "~ ~ ~ ~ ~ ~ industrial:4 ~" # gain 0.8 # room 0.4)]
 
