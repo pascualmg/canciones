@@ -38,6 +38,20 @@ s.waitForBoot {
   };
   s.sync;
   ~dirt.start(puerto, [0, 2] ++ (0 ! 10));
+  // El compás que suena: en cada compás nuevo, «ciclo cps latencia» a ESTUDIO_COMPAS (suena a la hora del fichero
+  // más la latencia). Lo leen el pane del compás de nix run .#ide y nix run .#grabar (para parar tras el último). Un
+  // ciclo es un compás.
+  if("ESTUDIO_COMPAS".getenv.notNil) {
+    var ultimo = nil;
+    ~dirt.receiveAction = { |e|
+      var c = e[\cycle];
+      // También si alguien ha borrado el fichero (.#grabar lo borra al empezar): si no, el compás 0 no se apuntaría.
+      if(c.notNil and: { c.floor != ultimo or: { File.exists("ESTUDIO_COMPAS".getenv).not } }) {
+        ultimo = c.floor;
+        File.use("ESTUDIO_COMPAS".getenv, "w", { |f| f.write("% % %\n".format(c, e[\cps] ? 0, e[\latency] ? 0)) });
+      };
+    };
+  };
   // Las capas de Surge XT, por MIDI (ALSA): un puerto por capa. Sin ALSA (un contenedor), sin capas.
   if(File.exists("/dev/snd/seq") and: { "ESTUDIO_INSTRUMENTOS".getenv.notNil }) {
     var lineas = File.readAllString("ESTUDIO_INSTRUMENTOS".getenv).split($\n)

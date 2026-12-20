@@ -202,13 +202,24 @@
           ESTUDIO_TROCEAR = ./estudio/trocear.awk;
         };
         prueba = guion "prueba" ./estudio/test.sh
-          [ superdirtArranque rack grabar pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo pkgs.sox pkgs.gawk
-            pkgs.gnugrep pkgs.util-linux ]
+          [ superdirtArranque rack grabar grabarCancion compas pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo
+            pkgs.sox pkgs.gawk pkgs.gnugrep pkgs.util-linux ]
           {
             ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
           };
         tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
+        # El compás que suena (lo escribe SuperDirt) con la cabecera de la canción: el pane del compás y .#grabar.
+        compas = guion "compas" ./estudio/compas.sh [ pkgs.gawk ] { ESTUDIO_CABECERA = ./estudio/cabecera.awk; };
+        # .#grabar: la canción de punta a punta (rec, tocar, parar tras el último compás, recortar, masterizar, ogg).
+        grabarCancion = guion "grabar-cancion" ./estudio/grabar.sh
+          [ pkgs.gawk pkgs.sox pkgs.ffmpeg-headless pkgs.jq pkgs.util-linux ]
+          {
+            ESTUDIO_REC = "${grabar}/bin/grabar";
+            ESTUDIO_TOCAR = "${tocar}/bin/tocar";
+            ESTUDIO_COMPAS_BIN = "${compas}/bin/compas";
+            ESTUDIO_CABECERA = ./estudio/cabecera.awk;
+          };
         grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
         piano = guion "piano" ./estudio/piano.sh [ pkgs.fluidsynth pkgs.vmpk pkgs.alsa-utils ] {
           ESTUDIO_SOUNDFONT = "${pkgs.soundfont-ydp-grand}/share/soundfonts/YDP-GrandPiano.sf2";
@@ -271,6 +282,7 @@
           export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas ++ [ pkgs.wmctrl ])}
           export ESTUDIO_IDE_BIN="$0" ESTUDIO_EDITOR=${editor}/bin/editor ESTUDIO_DEV=${estudioDev}/bin/dev
           export ESTUDIO_RACK_BIN=${rack}/bin/rack ESTUDIO_IDE_KDL=${./estudio/ide.kdl}
+          export ESTUDIO_COMPAS_BIN=${compas}/bin/compas
           export ESTUDIO_ZELLIJ_CONF=${./estudio/zellij.kdl} ESTUDIO_CAVA_CONF=${./estudio/cava.conf}
           exec ${pkgs.bash}/bin/bash ${./estudio/ide.sh} "$@"
         '';
@@ -342,6 +354,8 @@
           herramientas = enLaRaiz pkgs "herramientas" ''exec ${e.ide}/bin/ide herramientas "$@"'';
           tocar = { type = "app"; program = "${e.tocar}/bin/tocar"; };
           "rec" = { type = "app"; program = "${e.grabar}/bin/grabar"; };
+          # La canción de punta a punta en un ogg masterizado (-14 LUFS, -1 dBTP).
+          grabar = { type = "app"; program = "${e.grabarCancion}/bin/grabar-cancion"; };
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };

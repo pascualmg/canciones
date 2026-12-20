@@ -4,7 +4,8 @@
 #   ide [CANCION]               zellij con el layout del estudio (estudio/ide.kdl) y, además, las apps gráficas:
 #                               qpwgraph (cables), ebumeter (loudness EBU R128), projectM (visualizador), audacity
 #                               (muestras) y Carla con el rack a la vista. --full es lo mismo
-#   ide --terminal [CANCION]    solo zellij: el agente o la shell, el editor con la canción, el panel y cava
+#   ide --terminal [CANCION]    solo zellij: el agente o la shell, el editor con la canción, el compás que suena
+#                               (compás, tempo y sección de la cabecera), el panel y cava
 #   ide ... --sin X[,Y]         sin esas apps gráficas (qpwgraph, medidor, projectm, muestras, carla)
 #   ide --solo-apps             solo las apps gráficas (sin zellij ni levantar dev): para reabrir alguna
 #   ide ... --comprobar         sin abrir nada: el layout es válido (zellij lo arranca en seco, con los panes en
@@ -21,7 +22,8 @@
 #
 # ESTUDIO_AGENTE: lo que corre en el pane de la izquierda (por ejemplo «claude --agent compositor»); por defecto, una
 # shell fish sin configuración. Nix pone ESTUDIO_IDE_PATH (los bin del flake: lo único que usan los panes y las apps),
-# ESTUDIO_EDITOR, ESTUDIO_DEV, ESTUDIO_RACK_BIN, ESTUDIO_IDE_KDL, ESTUDIO_ZELLIJ_CONF y ESTUDIO_CAVA_CONF.
+# ESTUDIO_EDITOR, ESTUDIO_DEV, ESTUDIO_RACK_BIN, ESTUDIO_COMPAS_BIN, ESTUDIO_IDE_KDL, ESTUDIO_ZELLIJ_CONF y
+# ESTUDIO_CAVA_CONF.
 set -uo pipefail
 : "${ESTUDIO_IDE_PATH:?se lanza con nix run .#ide}" "${ESTUDIO_IDE_KDL:?se lanza con nix run .#ide}"
 : "${ESTUDIO_IDE_BIN:?se lanza con nix run .#ide}"
@@ -214,11 +216,14 @@ comprueba_layout() {
   kdlf="$datos/comprobar.kdl"
   genera_layout "$cancion" si > "$kdlf"
   local mal=0
-  for nombre in agente editor panel cava; do
+  for nombre in agente editor compas panel cava; do
     case "$nombre" in
-      agente) p=fish ;; editor) p="" ;; panel) p=process-compose ;; cava) p=cava ;;
+      agente) p=fish ;; editor) p="" ;; compas) p="" ;; panel) p=process-compose ;; cava) p=cava ;;
     esac
-    if [ -n "$p" ]; then
+    if [ "$nombre" = compas ]; then
+      case "$ESTUDIO_COMPAS_BIN" in /nix/store/*) echo "ide: pane compas: $ESTUDIO_COMPAS_BIN" ;;
+        *) echo "ide: pane compas: $ESTUDIO_COMPAS_BIN NO sale del flake"; mal=1 ;; esac
+    elif [ -n "$p" ]; then
       if q=$(del_flake "$p"); then echo "ide: pane $nombre: $q"; else echo "ide: pane $nombre: $p NO sale del flake"; mal=1; fi
     else
       case "$ESTUDIO_EDITOR" in /nix/store/*) echo "ide: pane editor: $ESTUDIO_EDITOR" ;;
@@ -249,11 +254,11 @@ comprueba_layout() {
     return 1
   fi
   # Cada pane lanza «ide pane NOMBRE» con un nombre que existe (si no, el pane volvería a abrir el estudio entero).
-  n=$(grep -cE '^ *args "pane" "(agente|editor|panel|cava)"' "$datos/comprobar.dump" 2>/dev/null)
-  if [ "${n:-0}" -ge 4 ]; then
-    echo "ide: layout válido: zellij lo arranca con $n panes (agente, editor, panel y cava)"
+  n=$(grep -cE '^ *args "pane" "(agente|editor|compas|panel|cava)"' "$datos/comprobar.dump" 2>/dev/null)
+  if [ "${n:-0}" -ge 5 ]; then
+    echo "ide: layout válido: zellij lo arranca con $n panes (agente, editor, compás, panel y cava)"
   else
-    echo "ide: el layout no tiene sus 4 panes «ide pane NOMBRE» (tiene ${n:-0}):"
+    echo "ide: el layout no tiene sus 5 panes «ide pane NOMBRE» (tiene ${n:-0}):"
     grep -E 'command=|args' "$datos/comprobar.dump" 2>/dev/null | head -12
     sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$salida" | tr -cd '[:print:]\n' | grep -v '^\s*$' | head -12
     return 1
@@ -278,6 +283,7 @@ case "${1:-}" in
       panel)
         until levantado; do echo "ide: esperando al estudio (nix run .#dev)…"; sleep 2; done
         exec process-compose attach -U -u "$sock" ;;
+      compas) exec "$ESTUDIO_COMPAS_BIN" pane "${1:-}" ;;
       cava) exec cava -p "$ESTUDIO_CAVA_CONF" ;;
       *) echo "ide: pane $nombre no existe" >&2; exit 2 ;;
     esac ;;
@@ -300,7 +306,7 @@ while [ $# -gt 0 ]; do
     --comprobar) comprobar=si ;;
     --sin) shift; sin=",${1:-},"; ;;
     --sin=*) sin=",${1#--sin=}," ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "ide: no conozco $1 (uso: nix run .#ide -- [--terminal] [--solo-apps] [--sin X,Y] [--comprobar] [CANCION])" >&2; exit 2 ;;
     *) cancion=$1 ;;
   esac

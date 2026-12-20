@@ -12,5 +12,7 @@ if [ "$1" = --parar ]; then
   echo hush >>"$entrada"
 else
   [ -f "$1" ] || { echo "tocar: $1 no existe" >&2; exit 2; }
+  # La canción que suena, para el pane del compás (nix run .#ide).
+  realpath "$1" >"$(dirname "$entrada")/cancion"
   awk -f "$ESTUDIO_TROCEAR" "$1" >>"$entrada"
 fi

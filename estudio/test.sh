@@ -89,6 +89,9 @@ echo "test: el estudio arranca (SuperDirt, Dirt-Samples, sc3-plugins), sin sonar
 # salida del limitador: si no es silencio, la capa suena.
 unset ESTUDIO_COMPROBAR
 export ESTUDIO_ESTADO_RACK="$tmp/rack" ESTUDIO_PUERTO_RACK="${ESTUDIO_PUERTO_RACK_PRUEBA:-22762}" ESTUDIO_SALIDA="^system:playback_[12]$" ESTUDIO_CABLES_CADA=1
+# El compás que suena (lo escribe SuperDirt) y la entrada de Tidal, en el temporal: los usan .#grabar y su prueba.
+export ESTUDIO_COMPAS="$tmp/compas" ESTUDIO_TIDAL_IN="$tmp/tidal.in"
+touch "$ESTUDIO_TIDAL_IN"
 a2jmidid -j "$JACK_DEFAULT_SERVER" -e >"$tmp/a2j.log" 2>&1 &
 a2j_pid=$!
 setsid superdirt-arranque >"$tmp/superdirt2.log" 2>&1 &
@@ -121,14 +124,21 @@ grep -E "estudio: instrumentos|rack: " "$tmp/superdirt2.log" "$tmp/carla.log" "$
 mal=0
 inst=instrumentos; [ -f "$inst" ] || inst="$ESTUDIO_INSTRUMENTOS"
 # Las capas de Surge XT y las de General MIDI (FluidSynth): todas, por la mezcla hasta el limitador.
-while read -r capa; do
-  wav="$tmp/$capa.wav"
+# Una nota de la capa, grabada del limitador: su pico.
+pico_de() {
+  local wav="$tmp/$1.wav" rec_pid
   jack_rec -f "$wav" -d 2.5 limitador:"Output L" limitador:"Output R" </dev/null >/dev/null 2>&1 &
   rec_pid=$!
   sleep 0.3
-  oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s "$capa" cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+  oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s "$1" cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
   wait "$rec_pid"
-  pico=$(sox "$wav" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 }')
+  sox "$wav" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 }'
+}
+while read -r capa; do
+  pico=$(pico_de "$capa")
+  # Una segunda vez si la primera sale muda: recién enchufada, una capa puede estar aún cargando su patch (pasaba
+  # una vez de cada tantas con el bajo). Una capa rota sale muda las dos.
+  awk -v p="${pico:-0}" 'BEGIN { exit !(p <= 0.01) }' && { sleep 1; pico=$(pico_de "$capa"); }
   if awk -v p="${pico:-0}" 'BEGIN { exit !(p > 0.01) }'; then
     echo "test: el rack suena con $capa (pico $pico)"
   else
@@ -146,7 +156,7 @@ echo "test: FluidSynth (las capas gm) entra en la mezcla, no va directo a los al
 i=0
 while read -r capa; do
   c=$(( i < 9 ? i : i + 1 )); i=$((i + 1))
-  if grep -qE "noteon[[:space:]]+$c[[:space:]]" "$tmp/gm.log"; then
+  if grep -qE "noteon[[:space:]]+${c}[[:space:]]" "$tmp/gm.log"; then
     echo "test: la capa gm $capa suena por su canal MIDI ($c)"
   else
     echo "test: a FluidSynth no le llega ninguna nota por el canal $c (la capa gm $capa):"; grep -m 10 noteon "$tmp/gm.log"; exit 1
@@ -197,4 +207,38 @@ if [ "$rc" -eq 1 ] && grep -q "le llega «system:capture_1»" "$tmp/rec3.log" &&
 else
   echo "test: rec sigue grabando con una entrada de captura enchufada (sale con $rc):"; cat "$tmp/rec3.log"
   kill -INT -- "-$g" 2>/dev/null; exit 1
+fi
+
+# .#grabar: una canción de 4 compases (la cabecera lo dice) que empieza a sonar a los 2 s; las notas las manda la
+# prueba como lo haría Tidal (/dirt/play con su ciclo), un compás por segundo. Mientras suena, el pane del compás dice
+# compás, tempo y sección; y grabar para sola tras el compás 4, quita el silencio del principio, masteriza y da el ogg.
+cat >"$tmp/corta.tidal" <<'TIDAL'
+-- Corta (la de la prueba de .#grabar)
+-- 4 compases:
+--   0-1   UNO: el principio
+--   2-3   DOS: el final
+TIDAL
+echo 'setcps (240/60/4)' >>"$tmp/corta.tidal"
+toca='sleep 2; for c in 0 1 2 3; do oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 1 cycle "$c" delta 0.8 orbit 0 n 0; sleep 1; done'
+ESTUDIO_GRABAR_TOCA="$toca" setsid timeout 90 grabar-cancion "$tmp/corta.tidal" -o "$tmp/corta.ogg" --cola 1 \
+  >"$tmp/grabar.log" 2>&1 &
+g=$!
+inicio=$SECONDS
+sleep 4.5
+linea=$(compas linea "$tmp/corta.tidal")
+wait "$g"; rc=$?
+dura=$((SECONDS - inicio))
+echo "test: el pane del compás dice: $linea"
+case "$linea" in
+  "compás "[0-3]"/4 · 240 BPM · "*"UNO"*|"compás "[0-3]"/4 · 240 BPM · "*"DOS"*) ;;
+  *) echo "test: el pane del compás NO dice el compás, el tempo y la sección"; exit 1 ;;
+esac
+quito=$(sed -n 's/^grabar: quito \([0-9.]*\) s de silencio.*/\1/p' "$tmp/grabar.log")
+if [ "$rc" -eq 0 ] && grep -q "^grabar: masterizado" "$tmp/grabar.log" && [ -s "$tmp/corta.ogg" ] &&
+   awk -v q="${quito:-0}" 'BEGIN { exit !(q >= 1.5) }' && [ "$dura" -le 20 ]; then
+  echo "test: grabar para sola tras el último compás (en $dura s), quita ${quito} s de silencio del principio y masteriza"
+  grep -E "^grabar: (sonoridad|L:)" "$tmp/grabar.log" | sed 's/^/test: /'
+else
+  echo "test: grabar NO graba la canción de punta a punta (sale con $rc en $dura s; quita ${quito:-?} s):"
+  cat "$tmp/grabar.log"; exit 1
 fi
