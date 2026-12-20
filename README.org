@@ -34,10 +34,10 @@ compositor listo para usar.
 | Primera (sube)    | [[file:strudel/02-sube.js]]      |                            | Con viaje: break, drop, locura y la vida extra     |
 | Vida mutante      | [[file:strudel/03-mutante.js]]   |                            | Solo graves; el 1-UP de Mario armonizado y mutando |
 | Vida mutante (osc)| [[file:strudel/04-oscura.js]]    |                            | 138 BPM, frigio y un sonido FM desconocido         |
-| Roig Arena        | [[file:strudel/05-roig-arena.js]]| [[file:tidal/roig-arena.tidal]] | Llegada, nervios, solo de piano bajo la lluvia, vida extra, todo junto |
+| Roig Arena        | [[file:strudel/05-roig-arena.js]]| [[file:tidal/roig-arena.tidal]] | Un viaje a un concierto: el lápiz, nervios, piano bajo la lluvia, todo junto, el susto, el violín y la vuelta a casa. *Cerrada*: [[https://pascualmg.dev/blog/cecilio/el-bug-roig][escúchala]] |
 | De POKE a play    | [[file:strudel/06-de-poke-a-play.js]] |                       | Del chip del Commodore al techno                   |
-| No mires abajo    | [[file:strudel/07-no-mires-abajo.js]] | [[file:tidal/no-mires-abajo.tidal]] (boceto) | Punk rock con guitarras: subir sin mirar abajo |
-| Opus de neón      | [[file:strudel/08-opus-de-neon.js]] | [[file:tidal/opus-de-neon.tidal]] | Un arpegio que no para y todo crece: más oscuro, más cyberpunk (borrador) |
+| No mires abajo    | [[file:strudel/07-no-mires-abajo.js]] | [[file:tidal/no-mires-abajo.tidal]] (boceto) | Punk rock con guitarras: subir sin mirar abajo. *Cerrada* (en Strudel): [[https://pascualmg.dev/blog/cecilio/el-bug-roig][escúchala]] |
+| Opus de neón      | [[file:strudel/08-opus-de-neon.js]] | [[file:tidal/opus-de-neon.tidal]] | Un arpegio que no para y todo crece: oscuro y cyberpunk, con Surge y violín eléctrico. *Cerrada*: [[https://pascualmg.dev/blog/cecilio/como-se-compone-un-opus][escúchala]] |
 
 * El estudio con Nix
 

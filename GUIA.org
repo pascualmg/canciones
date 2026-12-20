@@ -127,3 +127,6 @@ Cada canción grande debería tener su clase: es como Pascual aprende y la hace 
 - *20-dic*: el rack de Surge XT suena y =.#rec= graba solo la salida del estudio (fuera el truco del
   monitor, que se tragó el micro). El método queda escrito como skill (=.claude/skills/componer/=), con
   lo que hace falta para dar una canción por «cerrada».
+- *20-dic*: las 3 primeras, cerradas con audio limpio. «Roig Arena» y «Opus de neón» con el rack de Surge,
+  grabadas con =.#rec=; «No mires abajo» grabada de los puertos de Chrome (Strudel, por las guitarras).
+  Nace la skill =jam= (improvisar en directo, cambio a cambio) y el estudio entero con =nix run .#ide=.
