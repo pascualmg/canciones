@@ -26,6 +26,11 @@
   (save-buffer)
   (unless (comint-check-proc tidal-buffer) (tidal-start-haskell) (sleep-for 15))
   (tidal-send-string (cecilio--tidal-bloques (buffer-string)))
+  ;; Apunta la canción en .data/cancion (ruta absoluta): el editor del layout de .#ide la abre solo
+  (let ((raiz (locate-dominating-file buffer-file-name ".data")))
+    (when raiz
+      (with-temp-file (expand-file-name ".data/cancion" raiz)
+        (insert (expand-file-name buffer-file-name) "\n"))))
   (message "Sonando: %s" (file-name-nondirectory buffer-file-name)))
 
 (defun parar-cancion ()
