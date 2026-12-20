@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# directo.sh [CANCIÓN] [--ensayo] [--comprobar]: el directo en Twitch con OBS. Es «nix run .#directo», con el estudio
-# levantado (nix run .#ide o .#dev).
+# directo.sh [CANCIÓN] [--ensayo | --emitir] [--comprobar]: el directo en Twitch con OBS. Es «nix run .#directo», con
+# el estudio levantado (nix run .#ide o .#dev).
 #
 #   directo [CANCIÓN]       OBS con la escena del directo, listo para emitir: el botón «Iniciar transmisión» lo
-#                           pulsa quien emite, nunca este guion
+#                           pulsa quien emite
+#   directo --emitir        lo mismo, y OBS empieza a emitir solo al abrirse (--startstreaming): para quien lo lanza a
+#                           sabiendas
 #   directo --ensayo        lo mismo, pero OBS empieza a grabar solo, en local (video/, en mkv) y sin emitir: para
 #                           revisarlo antes
 #   directo --comprobar     sin abrir nada: la escena es válida, sus fuentes existen en el OBS del flake, el audio
-#                           sale solo del limitador y el vídeo solo de la pantalla del directo. Sale con 1 si no
+#                           sale solo del limitador y el vídeo solo de la pantalla del directo; y dice el perfil (la
+#                           calidad) y el servicio que tendría OBS, sin enseñar la clave. Sale con 1 si algo falla
 #
 # La pantalla del directo es una pantalla X propia y sin nada más (Xvfb, 1920x1080): el editor con la canción en
 # grande a la izquierda, projectM arriba a la derecha y cava debajo. OBS la captura entera, así que nunca sale el
@@ -16,11 +19,18 @@
 # si alguien le enchufa otra cosa, se desenchufa. Ni micro ni escritorio: OBS no tiene más fuentes de audio. projectM y
 # cava escuchan esa misma fuente.
 #
+# La calidad (ESTUDIO_DIRECTO_CALIDAD): 720p por defecto (escalada de la pantalla de 1080) a 3000 kbps, para que el
+# sonido llegue aunque la conexión de quien lo ve vaya justa; 1080p a 6000 o 480p a 1500. Los bitrates, también
+# sueltos: ESTUDIO_DIRECTO_VIDEO_KBPS y ESTUDIO_DIRECTO_AUDIO_KBPS (AAC, 160 por defecto). Keyframe cada 2 s.
+#
 # OBS, el del flake, con su configuración en .data/directo/obs (nunca la de ~/.config/obs-studio): el perfil
 # «Estudio» y las escenas, de estudio/directo/escenas.json cada vez que se abre. El codificador, NVENC si la máquina lo
-# tiene (si no, x264; ESTUDIO_DIRECTO_CODIFICADOR lo fuerza). La clave de Twitch nunca va en el repo: o se escribe en
-# OBS (Ajustes > Emisión; se queda en .data/directo, fuera de git), o en un fichero de una línea con permisos 0600,
-# por defecto ~/.config/estudio/twitch-clave (ESTUDIO_TWITCH_CLAVE, otra ruta); este guion nunca la enseña.
+# tiene (si no, x264; ESTUDIO_DIRECTO_CODIFICADOR lo fuerza). La clave de Twitch nunca va en el repo. Tres maneras, en
+# este orden: ESTUDIO_TWITCH_SERVICIO=RUTA, el service.json del OBS de quien emite (por ejemplo
+# ~/.config/obs-studio/basic/profiles/SU-PERFIL/service.json), que se enlaza sin leerlo ni copiarlo (si OBS guarda
+# encima del enlace, esa copia se borra al cerrar); un fichero de una línea con permisos 0600, por defecto
+# ~/.config/estudio/twitch-clave (ESTUDIO_TWITCH_CLAVE, otra ruta); o escribirla en OBS (Ajustes > Emisión; se queda en
+# .data/directo, fuera de git, con 0600). Este guion nunca la enseña.
 #
 # Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF y
 # el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
@@ -29,26 +39,43 @@ set -uo pipefail
 : "${ESTUDIO_ESCENAS:?se lanza con nix run .#directo}" "${ESTUDIO_EDITOR:?se lanza con nix run .#directo}"
 : "${ESTUDIO_CAVA_CONF:?se lanza con nix run .#directo}" "${ESTUDIO_OBS_VERSION:?se lanza con nix run .#directo}"
 
-uso() { echo "uso: nix run .#directo -- [CANCIÓN.tidal] [--ensayo] [--comprobar]" >&2; exit 2; }
+uso() { echo "uso: nix run .#directo -- [CANCIÓN.tidal] [--ensayo | --emitir] [--comprobar]" >&2; exit 2; }
 raiz=$PWD
 datos="$raiz/.data/directo"
 obsdir="$datos/obs/obs-studio"
 fuente="${ESTUDIO_DIRECTO_FUENTE:-estudio-directo}" descripcion="Estudio: directo (el limitador)"
 clave="${ESTUDIO_TWITCH_CLAVE:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-clave}"
+servicio="${ESTUDIO_TWITCH_SERVICIO:-}"
 escenas="${ESTUDIO_DIRECTO_ESCENAS:-$ESTUDIO_ESCENAS}"
 ancho=1920 alto=1080
-ensayo="" comprobar="" cancion=""
+ensayo="" emitir="" comprobar="" cancion=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ensayo) ensayo=si ;;
+    --emitir) emitir=si ;;
     --comprobar) comprobar=si ;;
-    -h | --help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) uso ;;
     *) cancion=$1 ;;
   esac
   shift
 done
 [ -n "$cancion" ] || { [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion"); }
+if [ -n "$ensayo" ] && [ -n "$emitir" ]; then echo "directo: --ensayo no emite y --emitir sí: uno u otro" >&2; exit 2; fi
+
+# La calidad de la emisión (ESTUDIO_DIRECTO_CALIDAD): la pantalla del directo es de 1080 y OBS la escala. Por defecto
+# 720p a 3000 kbps (que el sonido llegue aunque la conexión de quien lo ve vaya justa); el audio, AAC a 160 kbps. Los
+# bitrates, también sueltos: ESTUDIO_DIRECTO_VIDEO_KBPS y ESTUDIO_DIRECTO_AUDIO_KBPS. El keyframe, cada 2 s: lo pone
+# OBS con el servicio de Twitch (su recomendado).
+calidad="${ESTUDIO_DIRECTO_CALIDAD:-720p}"
+case "$calidad" in
+  1080p) salida_ancho=1920 salida_alto=1080 video_kbps=6000 ;;
+  720p) salida_ancho=1280 salida_alto=720 video_kbps=3000 ;;
+  480p) salida_ancho=854 salida_alto=480 video_kbps=1500 ;;
+  *) echo "directo: ESTUDIO_DIRECTO_CALIDAD=$calidad no existe (1080p, 720p o 480p)" >&2; exit 2 ;;
+esac
+video_kbps="${ESTUDIO_DIRECTO_VIDEO_KBPS:-$video_kbps}" audio_kbps="${ESTUDIO_DIRECTO_AUDIO_KBPS:-160}"
+case "$video_kbps$audio_kbps" in *[!0-9]*) echo "directo: los kbps van en números" >&2; exit 2 ;; esac
 
 # El codificador de OBS (modo sencillo): NVENC si el ayudante de OBS (obs-nvenc-test, con la ruta del driver) dice que
 # la máquina lo tiene; si no, x264.
@@ -139,26 +166,48 @@ prepara_obs() {
   pon_ini "$obsdir/user.ini" General "FirstRun=true" "LastVersion=$v"
   local p="$obsdir/basic/profiles/Estudio/basic.ini"
   pon_ini "$p" General "Name=Estudio"
-  pon_ini "$p" Video "BaseCX=$ancho" "BaseCY=$alto" "OutputCX=$ancho" "OutputCY=$alto" "FPSType=0" "FPSCommon=30"
+  pon_ini "$p" Video "BaseCX=$ancho" "BaseCY=$alto" "OutputCX=$salida_ancho" "OutputCY=$salida_alto" "ScaleType=lanczos" \
+    "FPSType=0" "FPSCommon=30"
   pon_ini "$p" Audio "SampleRate=48000" "ChannelSetup=Stereo"
   pon_ini "$p" Output "Mode=Simple"
   pon_ini "$p" SimpleOutput "FilePath=$raiz/video" "RecFormat2=mkv" "StreamEncoder=$cod" "RecEncoder=$cod" \
-    "RecQuality=Stream" "VBitrate=6000" "ABitrate=160" "FileNameWithoutSpace=true"
-  mkdir -p "$obsdir/basic/scenes" "$raiz/video"
+    "RecQuality=Stream" "VBitrate=$video_kbps" "ABitrate=$audio_kbps" "FileNameWithoutSpace=true"
+  mkdir -p "$obsdir/basic/scenes"
   escenas_para "$pantalla" > "$obsdir/basic/scenes/Estudio.json"
-  if [ -f "$clave" ]; then
+  # El servicio de emisión: el service.json del OBS de quien emite (ESTUDIO_TWITCH_SERVICIO), enlazado y nunca leído
+  # ni copiado; si no, el fichero de la clave; si no, el que ya hubiera (la clave escrita en OBS) o uno sin clave.
+  local servicio_json="$obsdir/basic/profiles/Estudio/service.json"
+  if [ -n "$servicio" ]; then
+    rm -f "$servicio_json"
+    ln -s "$(realpath "$servicio")" "$servicio_json"
+  elif [ -f "$clave" ]; then
+    rm -f "$servicio_json"
     ( umask 077; jq -n --rawfile k "$clave" \
         '{ type: "rtmp_common", settings: { service: "Twitch", server: "auto", key: ($k | sub("\\s+$"; "")) } }' \
-        > "$obsdir/basic/profiles/Estudio/service.json" )
-  elif [ ! -f "$obsdir/basic/profiles/Estudio/service.json" ]; then
-    ( umask 077; jq -n '{ type: "rtmp_common", settings: { service: "Twitch", server: "auto" } }' \
-        > "$obsdir/basic/profiles/Estudio/service.json" )
+        > "$servicio_json" )
+  elif [ ! -e "$servicio_json" ]; then
+    ( umask 077; jq -n '{ type: "rtmp_common", settings: { service: "Twitch", server: "auto" } }' > "$servicio_json" )
   fi
   echo "$cod"
 }
 
-# La clave: si está su fichero, que sea de quien emite y solo suyo (0600). Nunca se enseña.
+# Al cerrar OBS: si ha guardado el servicio (con la clave) encima del enlace, esa copia se borra; si es nuestro, 0600.
+recoge_servicio() {
+  local servicio_json="$obsdir/basic/profiles/Estudio/service.json"
+  [ -f "$servicio_json" ] && [ ! -L "$servicio_json" ] || return 0
+  if [ -n "$servicio" ]; then rm -f "$servicio_json"; else chmod 600 "$servicio_json"; fi
+}
+
+# El servicio de emisión: el de ESTUDIO_TWITCH_SERVICIO (que exista; no se lee) o la clave en su fichero (que sea de
+# quien emite y solo suyo, 0600). La clave nunca se enseña.
 comprueba_clave() {
+  if [ -n "$servicio" ]; then
+    if [ -f "$servicio" ] && [ -r "$servicio" ]; then
+      echo "directo: Twitch: el servicio de OBS de $servicio (ESTUDIO_TWITCH_SERVICIO), enlazado: la clave ni se lee ni se copia"
+      return 0
+    fi
+    echo "directo: Twitch: ESTUDIO_TWITCH_SERVICIO=$servicio no es un fichero que se pueda leer"; return 1
+  fi
   if [ ! -e "$clave" ]; then
     echo "directo: clave de Twitch: no hay fichero ($clave); OBS la pide en Ajustes > Emisión, o créalo con chmod 600"
     return 0
@@ -171,6 +220,12 @@ comprueba_clave() {
     echo "directo: clave de Twitch: $clave tiene permisos $permisos (de $dueno): tiene que ser 0600 y tuya (chmod 600)"
     return 1
   fi
+}
+
+# Los argumentos de OBS: su perfil, sus escenas y sin diálogos; con --ensayo, graba al abrirse; con --emitir, emite.
+argumentos_obs() { # uno por línea
+  printf '%s\n' --multi --profile Estudio --collection Estudio --scene Directo --disable-shutdown-check \
+    --disable-updater --disable-missing-files-check ${ensayo:+--startrecording} ${emitir:+--startstreaming}
 }
 
 # Los dos puertos del limitador (o los de ESTUDIO_DIRECTO_PUERTOS), si están.
@@ -193,6 +248,20 @@ if [ -n "$comprobar" ]; then
   escenas_para ":99" > "$tmpd/escenas.json"
   comprueba_escenas "$tmpd/escenas.json" ":99" || mal=1
   comprueba_clave || mal=1
+  # El perfil y el servicio que tendría OBS, hechos en un temporal (sin tocar .data): se dicen sin enseñar la clave.
+  if [ "$mal" -eq 0 ]; then
+    obsdir="$tmpd/obs-studio" prepara_obs ":99" >/dev/null
+    perfil="$tmpd/obs-studio/basic/profiles/Estudio"
+    awk -F= '/^\[/ { s = $0 } (s == "[Video]" && $1 ~ /^Output/) || (s == "[SimpleOutput]" && $1 ~ /Bitrate$/) { printf "%s=%s ", $1, $2 }
+      END { print "" }' "$perfil/basic.ini" | sed "s/^/directo: perfil de OBS: /; s/ $//"
+    echo "directo: calidad $calidad: ${salida_ancho}x$salida_alto (escalada de ${ancho}x$alto) a $video_kbps kbps; audio AAC a $audio_kbps kbps; keyframe cada 2 s (el recomendado de Twitch, lo pone OBS)"
+    if [ -L "$perfil/service.json" ]; then echo "directo: servicio de OBS: enlace a $(readlink "$perfil/service.json")"
+    elif jq -e '(.settings.key // "") | length > 0' "$perfil/service.json" >/dev/null; then echo "directo: servicio de OBS: Twitch, con la clave del fichero (0600)"
+    else echo "directo: servicio de OBS: Twitch, sin clave (se escribe en OBS)"; fi
+  fi
+  echo "directo: OBS se abriría con: $(argumentos_obs | paste -sd " ")"
+  if [ -n "$emitir" ]; then echo "directo: --emitir: OBS empieza a emitir solo al abrirse (--startstreaming)"
+  else echo "directo: sin --emitir: el botón de emitir lo pulsa quien emite"; fi
   echo "directo: la configuración de OBS, en .data/directo/obs (no en ~/.config/obs-studio); las grabaciones, en video/"
   [ -n "$cancion" ] && echo "directo: la canción: $cancion"
   [ "$mal" -eq 0 ] && echo "directo: comprobado"
@@ -215,6 +284,7 @@ mkdir -p "$datos"
 pids=()
 para() {
   trap - EXIT INT TERM
+  recoge_servicio
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
   wait 2>/dev/null
 }
@@ -291,6 +361,7 @@ $pm 1280 0 640 540
 $cv 1280 540 640 540" >"$datos/ventanas.log" 2>&1 &
 pids+=($!)
 
+mkdir -p "$raiz/video"
 cod=$(prepara_obs "$pantalla")
 if ! comprueba_escenas "$obsdir/basic/scenes/Estudio.json" "$pantalla" >"$datos/escenas.log"; then
   cat "$datos/escenas.log" >&2; exit 1
@@ -298,6 +369,8 @@ fi
 echo "directo: pantalla del directo $pantalla (editor, projectM y cava); audio, $fuente (solo el limitador); codificador $cod" >&2
 if [ -n "$ensayo" ]; then
   echo "directo: ENSAYO: OBS graba en video/ y no emite; ciérralo para acabar" >&2
+elif [ -n "$emitir" ]; then
+  echo "directo: EMITIENDO: OBS empieza a emitir solo al abrirse (--emitir); ciérralo para acabar" >&2
 else
   echo "directo: OBS abierto con la escena Directo. El botón «Iniciar transmisión» lo pulsas tú; ciérralo para acabar" >&2
 fi
@@ -305,8 +378,7 @@ fi
 # libnvidia-encode y OBS se queda en x264 sin decir nada en la ventana. Se le da por el entorno.
 driver=""
 [ "$cod" != nvenc ] || [ ! -d /run/opengl-driver/lib ] || driver=/run/opengl-driver/lib
+mapfile -t args < <(argumentos_obs)
 LD_LIBRARY_PATH="${driver}${LD_LIBRARY_PATH:+${driver:+:}$LD_LIBRARY_PATH}" \
-  XDG_CONFIG_HOME="$datos/obs" "$ESTUDIO_OBS" --multi --profile Estudio --collection Estudio --scene Directo \
-  --disable-shutdown-check --disable-updater --disable-missing-files-check ${ensayo:+--startrecording} \
-  >"$datos/obs.log" 2>&1
+  XDG_CONFIG_HOME="$datos/obs" "$ESTUDIO_OBS" "${args[@]}" >"$datos/obs.log" 2>&1
 [ -z "$ensayo" ] || echo "directo: el ensayo, en $(find "$raiz/video" -name "*.mkv" -newer "$datos/pantalla" 2>/dev/null | sort | tail -1)" >&2

@@ -415,6 +415,30 @@
             grep -q "editor: sin instalar: nada" $TMPDIR/salida
             cp $TMPDIR/salida $out
           '';
+          # El directo, en seco: la escena, el perfil de cada calidad, --emitir y el servicio enlazado sin que la
+          # clave salga nunca.
+          directo = pkgs.runCommand "directo" { } ''
+            export HOME=$TMPDIR/casa
+            cd ${self}
+            d=${e.directo}/bin/directo
+            $d --comprobar | tee $TMPDIR/a
+            grep -qF "directo: perfil de OBS: OutputCX=1280 OutputCY=720 VBitrate=3000 ABitrate=160" $TMPDIR/a
+            grep -qF "directo: sin --emitir: el botón de emitir lo pulsa quien emite" $TMPDIR/a
+            if grep -q -- "--startstreaming" $TMPDIR/a; then echo "directo: emite sin --emitir"; exit 1; fi
+            ESTUDIO_DIRECTO_CALIDAD=1080p $d --comprobar --emitir | tee $TMPDIR/b
+            grep -qF "directo: perfil de OBS: OutputCX=1920 OutputCY=1080 VBitrate=6000 ABitrate=160" $TMPDIR/b
+            grep -qF "directo: --emitir: OBS empieza a emitir solo al abrirse (--startstreaming)" $TMPDIR/b
+            grep -q "^directo: OBS se abriría con: --multi .* --startstreaming$" $TMPDIR/b
+            echo '{ "type": "rtmp_common", "settings": { "service": "Twitch", "key": "CLAVE-DE-MENTIRA" } }' > $TMPDIR/servicio.json
+            ESTUDIO_TWITCH_SERVICIO=$TMPDIR/servicio.json ESTUDIO_DIRECTO_CALIDAD=480p ESTUDIO_DIRECTO_VIDEO_KBPS=1200 \
+              $d --comprobar | tee $TMPDIR/c
+            grep -qF "directo: perfil de OBS: OutputCX=854 OutputCY=480 VBitrate=1200 ABitrate=160" $TMPDIR/c
+            grep -qF "directo: servicio de OBS: enlace a $TMPDIR/servicio.json" $TMPDIR/c
+            if grep -q CLAVE-DE-MENTIRA $TMPDIR/c; then echo "directo: la clave sale en la salida"; exit 1; fi
+            if ESTUDIO_DIRECTO_CALIDAD=4k $d --comprobar > /dev/null 2>&1; then echo "directo: acepta 4k"; exit 1; fi
+            if $d --comprobar --ensayo --emitir > /dev/null 2>&1; then echo "directo: acepta --ensayo con --emitir"; exit 1; fi
+            cat $TMPDIR/a $TMPDIR/b $TMPDIR/c > $out
+          '';
           # El rack tiene sus plugins, sus capas tienen su patch y los cables nombran plugins del rack (sin sonar).
           rack = pkgs.runCommand "rack" { } ''
             cd ${self}
