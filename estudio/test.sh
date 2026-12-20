@@ -510,7 +510,6 @@ else
   echo "test: enviar y recibir: no llega el tono solo (pico ${pico:-?}; tiene que ser 0.5):"; tail -n 5 "$red/enviar.log" "$red/recibir.log" "$red/b/datos/red/recibir.log"; exit 1
 fi
 # .#mesa, en el PipeWire de mentira de antes (el a): dos platos (dos tonos: el A a 0.5 y el B a 0.25), un altavoz de
-# .#mesa, en el PipeWire de mentira de antes (el a): dos platos (dos tonos: 440 Hz el A, 1000 Hz el B), un altavoz de
 # mentira (un null sink, Audio/Sink) y el plato A enchufado directo a él. Con la mesa abierta, el A va por la mesa y no
 # directo; «b» deja solo el B en el altavoz; el mando MIDI (CC 1 a 64) pone el fader en el centro; y al salir, el A
 # vuelve a ir directo al altavoz.
@@ -584,4 +583,42 @@ if directo_a; then
   echo "test: mesa: al salir, el plato A vuelve a ir directo al altavoz"
 else
   echo "test: mesa: al salir, el plato A no vuelve al altavoz"; en a pw-link -l; exit 1
+fi
+
+# .#rack -- --probar PATCH, en otro PipeWire de mentira (el c, con un altavoz de mentira y nada más): un patch de Surge
+# XT que no existe sale con 2 y dice otros parecidos; uno que sí, carga ese patch y suena (arpegio y acorde) en el
+# altavoz, por el ALSA de PipeWire.
+mkdir -p "$red/c/estado" "$red/c/config" "$red/c/datos"
+en c pipewire -c "$ESTUDIO_RED_PRUEBA_CONF" >"$red/c/pipewire.log" 2>&1 &
+red_pids+=($!)
+sleep 1
+en c env XDG_STATE_HOME="$red/c/estado" XDG_CONFIG_HOME="$red/c/config" DBUS_SESSION_BUS_ADDRESS=disabled: \
+  wireplumber -p policy >"$red/c/wireplumber.log" 2>&1 &
+red_pids+=($!)
+sleep 1
+en c pw-cli create-node adapter '{ factory.name = support.null-audio-sink node.name = altavoz media.class = Audio/Sink
+  audio.position = [ FL FR ] object.linger = true monitor.channel-volumes = true }' >/dev/null 2>&1
+if salida=$(en c rack probar "Keys/DX EPP" 2>&1); then
+  echo "test: rack --probar con un patch que no existe no falla: $salida"; exit 1
+fi
+case "$salida" in
+  *"no existe en Surge XT"*"Keys/DX EP"*) echo "test: rack --probar: un patch que no existe sale con error y dice los parecidos" ;;
+  *) echo "test: rack --probar con un patch que no existe no dice cuáles hay: $salida"; exit 1 ;;
+esac
+en c pw-record -P '{ node.autoconnect = false node.name = escucha }' --channels 2 "$red/probar.wav" >/dev/null 2>&1 &
+grabador=$!
+red_pids+=("$grabador")
+for _ in $(seq 50); do en c pw-link -i 2>/dev/null | grep -qxF "escucha:input_FR" && break; sleep 0.1; done
+en c pw-link altavoz:monitor_FL escucha:input_FL >/dev/null 2>&1
+en c pw-link altavoz:monitor_FR escucha:input_FR >/dev/null 2>&1
+en c rack probar "Keys/DX EP" >"$red/probar.log" 2>&1; rc=$?
+kill "$grabador" 2>/dev/null; wait "$grabador" 2>/dev/null
+pico=$(sox "$red/probar.wav" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 + 0 }')
+if [ "$rc" -eq 0 ] && grep -qF "rack: suena «Keys/DX EP»" "$red/probar.log" &&
+   grep -qE "Loaded patch +: .*/Keys/DX EP\.fxp$" "$ESTUDIO_ESTADO_RACK/probar/surge.log" &&
+   awk -v p="$pico" 'BEGIN { exit !(p > 0.05) }'; then
+  echo "test: rack --probar \"Keys/DX EP\" carga ese patch y suena en el altavoz (pico $pico)"
+else
+  echo "test: rack --probar \"Keys/DX EP\": sale con $rc y el pico es ${pico:-?}:"; cat "$red/probar.log"
+  tail -n 8 "$ESTUDIO_ESTADO_RACK/probar/surge.log"; exit 1
 fi

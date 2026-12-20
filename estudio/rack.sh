@@ -9,6 +9,8 @@
 #                instrumentos, en su canal con su programa (lo enchufa cables: midi:gm y gm:left/right a la mezcla)
 #   ver          la ventana de Carla con el rack que está sonando (carla-control, por OSC)
 #   estereo      de una lista de puertos de altavoces (por la entrada), el izquierdo y el derecho
+#   probar PATCH un patch de Surge XT («Categoria/Patch») a prueba, aparte del rack: un arpegio y un acorde por el
+#                altavoz de siempre (surge-xt-cli por el ALSA de PipeWire, nunca una tarjeta a pelo)
 #   comprobar    sin arrancar nada: que cada plugin del rack existe, que cada patch de instrumentos existe, que cada
 #                capa gm tiene su programa en el banco GM y que cada cable apunta a un plugin del rack; dice las capas,
 #                sus patches y los instrumentos del banco GM. Sale con 1 si algo falta
@@ -279,12 +281,67 @@ CONF
     done
     ;;
 
+  probar)
+    # Un patch de Surge XT a prueba, sin tocar el rack: un Surge XT aparte (surge-xt-cli) con ese patch, que toca una
+    # frase corta (un arpegio y un acorde, por OSC) por el altavoz de PipeWire de siempre, sin la mezcla del rack.
+    patch="${2:-}"
+    [ -n "$patch" ] || { echo "uso: nix run .#rack -- --probar \"Categoria/Patch\" (los de fábrica de Surge XT)" >&2; exit 2; }
+    fxp="$ESTUDIO_SURGE_PATCHES/${patch%.fxp}.fxp"
+    if [ ! -f "$fxp" ]; then
+      # Los parecidos: los que llevan el nombre; si no hay, los que llevan su primera palabra; si no, los de su categoría.
+      nombre=${patch##*/}
+      todos_patches=$(cd "$ESTUDIO_SURGE_PATCHES" && find . -name '*.fxp' | sed 's|^\./||; s|\.fxp$||' | sort)
+      parecidos=$(grep -iF -- "$nombre" <<< "$todos_patches" ||
+        grep -iF -- "/${nombre%% *}" <<< "$todos_patches" ||
+        grep -iF -- "${patch%%/*}/" <<< "$todos_patches")
+      echo "rack: el patch «$patch» no existe en Surge XT. ¿Alguno de estos?" >&2
+      head -n 10 <<< "$parecidos" >&2
+      exit 2
+    fi
+    : "${ESTUDIO_SURGE_CLI:?se lanza con nix run .#rack}" "${ESTUDIO_ALSA_PIPEWIRE:?se lanza con nix run .#rack}"
+    datos="$estado/probar"
+    mkdir -p "$datos/casa"
+    # Un ALSA con un solo dispositivo, el de PipeWire: surge-xt-cli solo sabe de ALSA y así no ve (ni abre) ninguna
+    # tarjeta; el sonido va por PipeWire, que lo lleva al altavoz por defecto.
+    cat > "$datos/asound.conf" <<ALSA
+pcm_type.pipewire { lib "$ESTUDIO_ALSA_PIPEWIRE/libasound_module_pcm_pipewire.so" }
+ctl_type.pipewire { lib "$ESTUDIO_ALSA_PIPEWIRE/libasound_module_ctl_pipewire.so" }
+pcm.!default { type pipewire hint { show on description "PipeWire" } }
+ctl.!default { type pipewire }
+ALSA
+    osc=$(( ${ESTUDIO_PUERTO_RACK:-22752} + 3 ))
+    HOME="$datos/casa" ALSA_CONFIG_PATH="$datos/asound.conf" "$ESTUDIO_SURGE_CLI" --audio-interface=0.0 \
+      --sample-rate=48000 --osc-in-port="$osc" --no-stdin --init-patch="$fxp" >"$datos/surge.log" 2>&1 &
+    surge=$!
+    # shellcheck disable=SC2329
+    para() { kill "$surge" 2>/dev/null; wait "$surge" 2>/dev/null; }
+    trap para EXIT
+    for _ in $(seq 200); do
+      grep -q "Starting OSC input" "$datos/surge.log" && break
+      kill -0 "$surge" 2>/dev/null || break
+      sleep 0.1
+    done
+    if ! grep -q "Starting OSC input" "$datos/surge.log"; then
+      echo "rack: Surge XT no arranca:" >&2; tail -n 5 "$datos/surge.log" >&2; exit 1
+    fi
+    grep -qF "Loaded patch        : $fxp" "$datos/surge.log" ||
+      { echo "rack: Surge XT no ha cargado $patch:" >&2; tail -n 5 "$datos/surge.log" >&2; exit 1; }
+    echo "rack: suena «${patch%.fxp}» (Surge XT, sin el rack): un arpegio y un acorde"
+    sleep 0.5
+    nota() { oscsend 127.0.0.1 "$osc" /mnote ff "$1" "$2"; }
+    for n in 60 64 67 72 67 64; do nota "$n" 100; sleep 0.25; nota "$n" 0; done
+    for n in 48 60 64 67; do nota "$n" 90; done
+    sleep 1.5
+    for n in 48 60 64 67; do nota "$n" 0; done
+    sleep 1
+    ;;
+
   ver)
     exec carla-control "osc.tcp://127.0.0.1:${ESTUDIO_PUERTO_RACK:-22752}/Carla"
     ;;
 
   *)
-    echo "uso: rack.sh carla|cables|ver|comprobar" >&2
+    echo "uso: rack.sh carla|cables|ver|comprobar|probar PATCH" >&2
     exit 2
     ;;
 esac

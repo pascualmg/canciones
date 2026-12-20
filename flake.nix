@@ -192,9 +192,12 @@
         plugins = [ pkgs.surge-xt pkgs.lsp-plugins dragonfly ];
         rack = guion "rack" ./estudio/rack.sh
           [ pkgs.carla pkgs.pipewire.jack pkgs.jack-example-tools pkgs.liblo pkgs.pulseaudio pkgs.jq pkgs.gawk pkgs.lilv
-            pkgs.gnugrep pkgs.gnused pkgs.fluidsynth pkgs.alsa-utils pkgs.pipewire ]
+            pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.fluidsynth pkgs.alsa-utils pkgs.pipewire ]
           {
             ESTUDIO_SURGE_PATCHES = "${pkgs.surge-xt}/share/surge-xt/patches_factory";
+            # --probar: un Surge XT aparte (surge-xt-cli, solo ALSA) por el ALSA de PipeWire.
+            ESTUDIO_SURGE_CLI = "${pkgs.surge-xt}/bin/surge-xt-cli";
+            ESTUDIO_ALSA_PIPEWIRE = "${pkgs.pipewire}/lib/alsa-lib";
             # El banco General MIDI de las capas «gm» (FluidR3_GM, MIT).
             ESTUDIO_SOUNDFONT_GM = "${pkgs.soundfont-fluid}/share/soundfonts/FluidR3_GM2-2.sf2";
             ESTUDIO_RACK = ./estudio/rack;
@@ -424,6 +427,7 @@
           # La ventana de Carla con el rack que suena; con -- --comprobar, qué plugins, capas y patches tiene.
           rack = enLaRaiz pkgs "rack" ''
             if [ "''${1:-}" = --comprobar ]; then exec ${e.rack}/bin/rack comprobar; fi
+            if [ "''${1:-}" = --probar ]; then shift; exec ${e.rack}/bin/rack probar "$@"; fi
             exec ${e.rack}/bin/rack ver
           '';
         });

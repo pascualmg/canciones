@@ -48,6 +48,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 |---------+----------|
 | =nix run .#dev= | El estudio en un panel de procesos: SuperDirt y Tidal |
 | =nix run .#tocar -- tidal/x.tidal= | Manda la canción entera al Tidal del panel (=--parar=: silencio; =--una-vez=: una vez y para sola; =--desde N=: desde el compás N) |
+| =nix run .#rack -- --probar "Keys/DX EP"= | Toca un arpegio y un acorde con ese patch de Surge XT, aparte del rack (si no existe, dice los parecidos) |
 | =nix run .#nueva -- nombre= | Una canción nueva en =tidal/= desde la plantilla (cabecera, secciones, =setcps=, programas y bends a su sitio, =resetCycles=); pasa =.#check= |
 | =nix run .#editor= | El editor: Spacemacs, configurado en el repo y fácil aunque no hayas visto Emacs (F5 toca, F6 el bloque, F8 para, F1 ayuda); todo de Nix, no baja nada |
 | =nix run .#editor-simple= | El de repuesto, sin Spacemacs (un Emacs con el aire de Doom) |
