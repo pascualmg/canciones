@@ -1,0 +1,58 @@
+{
+  "name": "Estudio",
+  "current_scene": "Directo",
+  "current_program_scene": "Directo",
+  "scene_order": [{ "name": "Directo" }],
+  "sources": [
+    {
+      "id": "scene",
+      "versioned_id": "scene",
+      "name": "Directo",
+      "settings": {
+        "id_counter": 2,
+        "custom_size": false,
+        "items": [
+          {
+            "id": 1,
+            "name": "Pantalla del directo",
+            "visible": true,
+            "locked": true,
+            "pos": { "x": 0.0, "y": 0.0 },
+            "scale": { "x": 1.0, "y": 1.0 },
+            "rot": 0.0,
+            "align": 5,
+            "bounds_type": 0
+          },
+          {
+            "id": 2,
+            "name": "Audio del estudio",
+            "visible": true,
+            "locked": true,
+            "pos": { "x": 0.0, "y": 0.0 },
+            "scale": { "x": 1.0, "y": 1.0 },
+            "rot": 0.0,
+            "align": 5,
+            "bounds_type": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "xshm_input",
+      "versioned_id": "xshm_input_v2",
+      "name": "Pantalla del directo",
+      "settings": { "screen": 0, "show_cursor": false, "advanced": true, "server": "@PANTALLA@" }
+    },
+    {
+      "id": "pulse_input_capture",
+      "versioned_id": "pulse_input_capture",
+      "name": "Audio del estudio",
+      "settings": { "device_id": "@FUENTE@" }
+    }
+  ],
+  "groups": [],
+  "transitions": [],
+  "quick_transitions": [],
+  "saved_projectors": [],
+  "modules": {}
+}

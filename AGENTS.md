@@ -31,6 +31,14 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     la toca desde el compás 0, para sola tras el último compás de la cabecera (`-- N compases`, o el final de la
     última sección) más 4 s de cola, quita el silencio del principio, masteriza a -14 LUFS con el pico real a
     -1 dBTP y dice la sonoridad y el nivel de L, R y L-R. Por defecto, en `.data/grabar/x.ogg`.
+  - `nix run .#directo -- [tidal/x.tidal]`: el directo en Twitch. Abre OBS (el del flake, con NVENC si la máquina lo
+    tiene) con la escena del directo: el editor con la canción en grande, projectM y cava, en una pantalla propia (nunca
+    se ve el escritorio de quien emite). El audio sale solo del limitador del estudio: ni micro ni escritorio. El botón
+    «Iniciar transmisión» lo pulsa quien emite. `--ensayo` graba en `video/` (mkv) y no emite, para revisarlo.
+    `--comprobar` lo mira todo en seco. La clave de Twitch nunca va en el repo: se escribe en OBS (Ajustes > Emisión)
+    o en `~/.config/estudio/twitch-clave` (una línea, `chmod 600`). La configuración de OBS, en `.data/directo/obs`.
+  - `nix run .#ide` no levanta el estudio si ya hay otro en marcha (el puerto de SuperDirt ocupado o un rack en el
+    grafo de audio): lo dice y no toca nada.
   - En `nix run .#ide`, el pane del compás: compás (desde 0, como las cabeceras), tempo y sección de lo que suena, y
     cuánto falta para la siguiente. Lo apunta SuperDirt en `.data/compas`; la canción, la última que se ha tocado con
     `.#tocar` (`.data/cancion`).

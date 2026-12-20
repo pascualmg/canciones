@@ -14,7 +14,8 @@
 #   ide herramientas [--comprobar]   las herramientas del estudio: de terminal y gráficas, de dónde salen y si arrancan
 #   ide pane NOMBRE [ARGS]      lo que corre cada pane (lo usa el layout); ide abre APP, una app (la usa ide)
 #
-# Si «nix run .#dev» no está levantado, lo levanta en segundo plano (registro en .data/ide/dev.log). Dentro de zellij
+# Si «nix run .#dev» no está levantado, lo levanta en segundo plano (registro en .data/ide/dev.log), salvo si hay
+# otro estudio en marcha (el puerto de SuperDirt ocupado o un rack en el grafo): entonces no levanta nada. Dentro de zellij
 # abre una pestaña nueva; fuera, una sesión «estudio-<proyecto>» (o se engancha a ella si ya existe). Las apps
 # gráficas no se duplican: cada una guarda su PID en .data/ide/ y, si sigue viva, no se vuelve a abrir. Van a su
 # escritorio (EWMH, sin depender del gestor de ventanas; ESTUDIO_APPS_ESCRITORIO=N, por defecto el siguiente al
@@ -267,6 +268,14 @@ comprueba_layout() {
 }
 
 levantado() { [ -S "$sock" ] && process-compose process list -U -u "$sock" >/dev/null 2>&1; }
+# Otro estudio que no es el de este proyecto (otro dev, a mano o de otra carpeta): ide no levanta uno encima. Dice qué
+# hay; nada si está libre. Mira el puerto de SuperDirt y si hay un limitador (un rack) en el grafo de audio.
+ajeno() {
+  local p="${ESTUDIO_PUERTO:-57120}" m=""
+  ss -Hlun "sport = :$p" 2>/dev/null | grep -q . && m="el puerto $p (el de SuperDirt) está ocupado"
+  pw-link -o 2>/dev/null | grep -q "^limitador:" && m="${m:+$m; }hay un rack (un limitador) en el grafo de audio"
+  [ -n "$m" ] && echo "$m"
+}
 
 case "${1:-}" in
   pane)
@@ -333,6 +342,9 @@ if [ "$comprobar" = si ]; then
     if [ "$a" = muestras ]; then comprueba_muestras || mal=1; fi
   done
   [ "$modo" = terminal ] && echo "ide: modo terminal: sin apps gráficas"
+  if levantado; then echo "ide: estudio: el de este proyecto ya está levantado"
+  elif otro=$(ajeno); then echo "ide: estudio: NO lo levantaría: $otro"; mal=1
+  else echo "ide: estudio: no hay otro en marcha (puerto ${ESTUDIO_PUERTO:-57120} libre, sin rack en el grafo): lo levantaría"; fi
   if q=$(del_flake wmctrl); then echo "ide: escritorios: $q"; else echo "ide: escritorios: wmctrl NO sale del flake"; mal=1; fi
   if [ -n "$elegidas" ]; then
     if esc=$(escritorio_apps); then echo "ide: escritorios: las apps irían al escritorio $esc (ESTUDIO_APPS_ESCRITORIO)"
@@ -344,6 +356,11 @@ fi
 
 # El estudio: si no está levantado, en segundo plano (sin terminal, process-compose va sin TUI).
 if [ "$solo_apps" = no ] && ! levantado; then
+  if otro=$(ajeno); then
+    echo "ide: NO levanto el estudio: $otro. Hay otro estudio en marcha que no es el de este proyecto:" \
+      "páralo y vuelve a lanzar ide (para abrir solo las apps, --solo-apps)" >&2
+    exit 1
+  fi
   echo "ide: levanto el estudio (nix run .#dev) en segundo plano; su registro, en .data/ide/dev.log" >&2
   setsid "$ESTUDIO_DEV" -t=false > "$datos/dev.log" 2>&1 < /dev/null &
 fi

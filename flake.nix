@@ -220,6 +220,20 @@
             ESTUDIO_COMPAS_BIN = "${compas}/bin/compas";
             ESTUDIO_CABECERA = ./estudio/cabecera.awk;
           };
+        # El directo (nix run .#directo): OBS del flake (NVENC, si la máquina lo tiene) con su configuración en .data,
+        # una pantalla X propia (Xvfb) con el editor, projectM y cava, y el audio solo del limitador.
+        directo = guion "directo" ./estudio/directo.sh
+          [ pkgs.xvfb pkgs.xterm pkgs.xdotool pkgs.projectm-sdl-cpp pkgs.cava pkgs.pipewire pkgs.pulseaudio pkgs.jq
+            pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.findutils pkgs.util-linux ]
+          {
+            ESTUDIO_OBS = "${pkgs.obs-studio}/bin/obs";
+            ESTUDIO_OBS_PLUGINS = "${pkgs.obs-studio}/lib/obs-plugins";
+            ESTUDIO_OBS_VERSION = pkgs.obs-studio.version;
+            ESTUDIO_ESCENAS = ./estudio/directo/escenas.json;
+            ESTUDIO_EDITOR = "${editor}/bin/editor";
+            ESTUDIO_CAVA_CONF = ./estudio/cava.conf;
+            FONTCONFIG_FILE = fuentes;
+          };
         grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
         piano = guion "piano" ./estudio/piano.sh [ pkgs.fluidsynth pkgs.vmpk pkgs.alsa-utils ] {
           ESTUDIO_SOUNDFONT = "${pkgs.soundfont-ydp-grand}/share/soundfonts/YDP-GrandPiano.sf2";
@@ -279,7 +293,7 @@
           pkgs.drumkv1 pkgs.hydrogen pkgs.carla
         ];
         ide = pkgs.writeShellScriptBin "ide" ''
-          export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas ++ [ pkgs.wmctrl ])}
+          export ESTUDIO_IDE_PATH=${lib.makeBinPath (herramientasTerminal ++ herramientasGraficas ++ [ pkgs.wmctrl pkgs.iproute2 ])}
           export ESTUDIO_IDE_BIN="$0" ESTUDIO_EDITOR=${editor}/bin/editor ESTUDIO_DEV=${estudioDev}/bin/dev
           export ESTUDIO_RACK_BIN=${rack}/bin/rack ESTUDIO_IDE_KDL=${./estudio/ide.kdl}
           export ESTUDIO_COMPAS_BIN=${compas}/bin/compas
@@ -356,6 +370,7 @@
           "rec" = { type = "app"; program = "${e.grabar}/bin/grabar"; };
           # La canción de punta a punta en un ogg masterizado (-14 LUFS, -1 dBTP).
           grabar = { type = "app"; program = "${e.grabarCancion}/bin/grabar-cancion"; };
+          directo = enLaRaiz pkgs "directo" ''exec ${e.directo}/bin/directo "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };

@@ -1,0 +1,312 @@
+#!/usr/bin/env bash
+# directo.sh [CANCIÓN] [--ensayo] [--comprobar]: el directo en Twitch con OBS. Es «nix run .#directo», con el estudio
+# levantado (nix run .#ide o .#dev).
+#
+#   directo [CANCIÓN]       OBS con la escena del directo, listo para emitir: el botón «Iniciar transmisión» lo
+#                           pulsa quien emite, nunca este guion
+#   directo --ensayo        lo mismo, pero OBS empieza a grabar solo, en local (video/, en mkv) y sin emitir: para
+#                           revisarlo antes
+#   directo --comprobar     sin abrir nada: la escena es válida, sus fuentes existen en el OBS del flake, el audio
+#                           sale solo del limitador y el vídeo solo de la pantalla del directo. Sale con 1 si no
+#
+# La pantalla del directo es una pantalla X propia y sin nada más (Xvfb, 1920x1080): el editor con la canción en
+# grande a la izquierda, projectM arriba a la derecha y cava debajo. OBS la captura entera, así que nunca sale el
+# escritorio de quien emite (ni su barra, ni sus avisos). El audio, una fuente propia de PipeWire (ESTUDIO_DIRECTO_FUENTE,
+# «estudio-directo») a la que solo se enchufan los dos puertos del limitador (o ESTUDIO_DIRECTO_PUERTOS, «izq,der»):
+# si alguien le enchufa otra cosa, se desenchufa. Ni micro ni escritorio: OBS no tiene más fuentes de audio. projectM y
+# cava escuchan esa misma fuente.
+#
+# OBS, el del flake, con su configuración en .data/directo/obs (nunca la de ~/.config/obs-studio): el perfil
+# «Estudio» y las escenas, de estudio/directo/escenas.json cada vez que se abre. El codificador, NVENC si la máquina lo
+# tiene (si no, x264; ESTUDIO_DIRECTO_CODIFICADOR lo fuerza). La clave de Twitch nunca va en el repo: o se escribe en
+# OBS (Ajustes > Emisión; se queda en .data/directo, fuera de git), o en un fichero de una línea con permisos 0600,
+# por defecto ~/.config/estudio/twitch-clave (ESTUDIO_TWITCH_CLAVE, otra ruta); este guion nunca la enseña.
+#
+# Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF y
+# el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
+set -uo pipefail
+: "${ESTUDIO_OBS:?se lanza con nix run .#directo}" "${ESTUDIO_OBS_PLUGINS:?se lanza con nix run .#directo}"
+: "${ESTUDIO_ESCENAS:?se lanza con nix run .#directo}" "${ESTUDIO_EDITOR:?se lanza con nix run .#directo}"
+: "${ESTUDIO_CAVA_CONF:?se lanza con nix run .#directo}" "${ESTUDIO_OBS_VERSION:?se lanza con nix run .#directo}"
+
+uso() { echo "uso: nix run .#directo -- [CANCIÓN.tidal] [--ensayo] [--comprobar]" >&2; exit 2; }
+raiz=$PWD
+datos="$raiz/.data/directo"
+obsdir="$datos/obs/obs-studio"
+fuente="${ESTUDIO_DIRECTO_FUENTE:-estudio-directo}" descripcion="Estudio: directo (el limitador)"
+clave="${ESTUDIO_TWITCH_CLAVE:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-clave}"
+escenas="${ESTUDIO_DIRECTO_ESCENAS:-$ESTUDIO_ESCENAS}"
+ancho=1920 alto=1080
+ensayo="" comprobar="" cancion=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ensayo) ensayo=si ;;
+    --comprobar) comprobar=si ;;
+    -h | --help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) uso ;;
+    *) cancion=$1 ;;
+  esac
+  shift
+done
+[ -n "$cancion" ] || { [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion"); }
+
+# El codificador de OBS (modo sencillo): NVENC si el ayudante de OBS (obs-nvenc-test, con la ruta del driver) dice que
+# la máquina lo tiene; si no, x264.
+codificador() {
+  if [ -n "${ESTUDIO_DIRECTO_CODIFICADOR:-}" ]; then echo "$ESTUDIO_DIRECTO_CODIFICADOR"
+  elif [ -d /run/opengl-driver/lib ] && LD_LIBRARY_PATH=/run/opengl-driver/lib timeout 20 "$ESTUDIO_OBS_PLUGINS/../../bin/obs-nvenc-test" 2>/dev/null |
+      grep -qx "nvenc_supported=true"; then
+    echo nvenc
+  else echo x264; fi
+}
+
+# Las escenas para la pantalla PANTALLA (":N"): la plantilla con la pantalla y la fuente de audio puestas.
+escenas_para() { sed -e "s|@PANTALLA@|$1|g" -e "s|@FUENTE@|$fuente|g" "$escenas"; }
+
+# Que unas escenas valen para el directo: dice cada fuente y sale con 1 si algo falla. La pantalla esperada, $2.
+comprueba_escenas() {
+  local f=$1 pantalla=$2 mal=0 actual tipos id falta
+  if ! jq -e . "$f" >/dev/null 2>&1; then echo "directo: las escenas no son JSON válido ($escenas)"; return 1; fi
+  actual=$(jq -r '.current_scene // ""' "$f")
+  if ! jq -e --arg e "$actual" '[.sources[] | select(.id == "scene" and .name == $e)] | length == 1' "$f" >/dev/null; then
+    echo "directo: la escena actual «$actual» no está entre las escenas"; mal=1
+  fi
+  # Cada elemento de una escena, una fuente que existe.
+  falta=$(jq -r '[.sources[].name] as $n | .sources[] | select(.id == "scene") | .settings.items[].name |
+    select(. as $i | $n | index($i) | not)' "$f")
+  [ -z "$falta" ] || { echo "directo: la escena nombra fuentes que no existen: $(tr '\n' ' ' <<< "$falta")"; mal=1; }
+  # Cada tipo de fuente, del OBS del flake (su plugin lo trae); y solo estos tres: la escena, la pantalla y el audio.
+  tipos=$(jq -r '.sources[].id' "$f" | sort -u)
+  for id in $tipos; do
+    case "$id" in
+      scene) ;;
+      xshm_input)
+        if grep -qa xshm_input_v2 "$ESTUDIO_OBS_PLUGINS/linux-capture.so" 2>/dev/null; then
+          echo "directo: fuente de vídeo xshm_input: la trae el OBS del flake (linux-capture)"
+        else echo "directo: la fuente xshm_input no está en el OBS del flake"; mal=1; fi ;;
+      pulse_input_capture)
+        if grep -qa pulse_input_capture "$ESTUDIO_OBS_PLUGINS/linux-pulseaudio.so" 2>/dev/null; then
+          echo "directo: fuente de audio pulse_input_capture: la trae el OBS del flake (linux-pulseaudio)"
+        else echo "directo: la fuente pulse_input_capture no está en el OBS del flake"; mal=1; fi ;;
+      *) echo "directo: fuente de tipo $id: el directo no la admite (solo la pantalla del directo y el audio del limitador)"; mal=1 ;;
+    esac
+  done
+  # Audio: solo la fuente del limitador. Ni el audio del escritorio ni el micro (los globales de OBS), ni otra entrada.
+  if jq -e 'keys | map(select(test("^(DesktopAudioDevice|AuxAudioDevice)"))) | length > 0' "$f" >/dev/null; then
+    echo "directo: las escenas traen el audio del escritorio o el micro de OBS ($(jq -r 'keys | map(select(test("^(DesktopAudioDevice|AuxAudioDevice)"))) | join(" ")' "$f"))"
+    mal=1
+  fi
+  while IFS=$'\t' read -r nombre disp; do
+    if [ "$disp" = "$fuente" ]; then echo "directo: audio «$nombre»: $fuente (solo el limitador del estudio)"
+    else echo "directo: audio «$nombre»: de «$disp», no del limitador ($fuente)"; mal=1; fi
+  done < <(jq -r '.sources[] | select(.id == "pulse_input_capture") | [.name, (.settings.device_id // "")] | @tsv' "$f")
+  jq -e '[.sources[] | select(.id == "pulse_input_capture")] | length > 0' "$f" >/dev/null ||
+    { echo "directo: las escenas no tienen el audio del estudio"; mal=1; }
+  # Vídeo: solo la pantalla del directo, sin el ratón; nunca la del escritorio (con advanced y server, xshm captura
+  # otra pantalla X; sin ellos, la de quien abre OBS).
+  while IFS=$'\t' read -r nombre avanzado servidor cursor; do
+    if [ "$avanzado" = true ] && [ "$servidor" = "$pantalla" ] && [ "$cursor" = false ]; then
+      echo "directo: vídeo «$nombre»: la pantalla del directo ($servidor), sin el ratón; nunca la del escritorio"
+    else
+      echo "directo: vídeo «$nombre»: NO es la pantalla del directo (advanced $avanzado, server «$servidor», ratón $cursor)"; mal=1
+    fi
+  done < <(jq -r '.sources[] | select(.id == "xshm_input") |
+    [.name, (.settings.advanced // false), (.settings.server // ""), (.settings | if has("show_cursor") then .show_cursor else true end)] | map(tostring) | @tsv' "$f")
+  return $mal
+}
+
+# Una sección de un .ini con estas claves (clave=valor), aunque ya estuvieran con otro valor; lo demás, igual.
+pon_ini() {
+  local f=$1 seccion=$2; shift 2
+  mkdir -p "$(dirname "$f")"; touch "$f"
+  awk -v s="[$seccion]" -v kv="$(printf '%s\n' "$@")" '
+    BEGIN { n = split(kv, l, "\n"); for (i = 1; i <= n; i++) if (l[i] != "") { k = l[i]; sub(/=.*/, "", k); nuevo[k] = l[i]; orden[++m] = k } }
+    function vuelca() { for (i = 1; i <= m; i++) if (!(orden[i] in puesto)) print nuevo[orden[i]]; hecho = 1 }
+    /^\[/ { if (dentro && !hecho) vuelca(); dentro = ($0 == s); if (dentro) visto = 1 }
+    dentro && /=/ { k = $0; sub(/=.*/, "", k); if (k in nuevo) { print nuevo[k]; puesto[k] = 1; next } }
+    { print }
+    END { if (dentro && !hecho) vuelca(); else if (!visto) { print s; vuelca() } }' "$f" > "$f.nuevo" && mv "$f.nuevo" "$f"
+}
+
+# La configuración de OBS en .data/directo/obs: sin asistente del primer arranque, el perfil «Estudio» (1920x1080 a
+# 30 fps, el codificador, las grabaciones a video/) y las escenas. La clave, solo si está su fichero (y es 0600).
+prepara_obs() {
+  local pantalla=$1 cod v
+  cod=$(codificador)
+  IFS=. read -r a b c <<< "$ESTUDIO_OBS_VERSION"
+  v=$(( (a << 24) | (b << 16) | ${c:-0} ))
+  pon_ini "$obsdir/global.ini" General "LastVersion=$v"
+  pon_ini "$obsdir/user.ini" General "FirstRun=true" "LastVersion=$v"
+  local p="$obsdir/basic/profiles/Estudio/basic.ini"
+  pon_ini "$p" General "Name=Estudio"
+  pon_ini "$p" Video "BaseCX=$ancho" "BaseCY=$alto" "OutputCX=$ancho" "OutputCY=$alto" "FPSType=0" "FPSCommon=30"
+  pon_ini "$p" Audio "SampleRate=48000" "ChannelSetup=Stereo"
+  pon_ini "$p" Output "Mode=Simple"
+  pon_ini "$p" SimpleOutput "FilePath=$raiz/video" "RecFormat2=mkv" "StreamEncoder=$cod" "RecEncoder=$cod" \
+    "RecQuality=Stream" "VBitrate=6000" "ABitrate=160" "FileNameWithoutSpace=true"
+  mkdir -p "$obsdir/basic/scenes" "$raiz/video"
+  escenas_para "$pantalla" > "$obsdir/basic/scenes/Estudio.json"
+  if [ -f "$clave" ]; then
+    ( umask 077; jq -n --rawfile k "$clave" \
+        '{ type: "rtmp_common", settings: { service: "Twitch", server: "auto", key: ($k | sub("\\s+$"; "")) } }' \
+        > "$obsdir/basic/profiles/Estudio/service.json" )
+  elif [ ! -f "$obsdir/basic/profiles/Estudio/service.json" ]; then
+    ( umask 077; jq -n '{ type: "rtmp_common", settings: { service: "Twitch", server: "auto" } }' \
+        > "$obsdir/basic/profiles/Estudio/service.json" )
+  fi
+  echo "$cod"
+}
+
+# La clave: si está su fichero, que sea de quien emite y solo suyo (0600). Nunca se enseña.
+comprueba_clave() {
+  if [ ! -e "$clave" ]; then
+    echo "directo: clave de Twitch: no hay fichero ($clave); OBS la pide en Ajustes > Emisión, o créalo con chmod 600"
+    return 0
+  fi
+  local permisos dueno
+  permisos=$(stat -c %a "$clave") dueno=$(stat -c %u "$clave")
+  if [ "$permisos" = 600 ] && [ "$dueno" = "$(id -u)" ]; then
+    echo "directo: clave de Twitch: $clave (0600, tuya); no se enseña"
+  else
+    echo "directo: clave de Twitch: $clave tiene permisos $permisos (de $dueno): tiene que ser 0600 y tuya (chmod 600)"
+    return 1
+  fi
+}
+
+# Los dos puertos del limitador (o los de ESTUDIO_DIRECTO_PUERTOS), si están.
+puertos_limitador() {
+  if [ -n "${ESTUDIO_DIRECTO_PUERTOS:-}" ]; then
+    printf '%s\n%s\n' "${ESTUDIO_DIRECTO_PUERTOS%%,*}" "${ESTUDIO_DIRECTO_PUERTOS##*,}"
+  else
+    printf '%s\n%s\n' "limitador:Output L" "limitador:Output R"
+  fi
+}
+
+if [ -n "$comprobar" ]; then
+  mal=0
+  for p in Xvfb xterm xdotool projectMSDL cava pw-loopback pw-link pactl jq; do
+    if q=$(command -v "$p"); then echo "directo: $p: $q"; else echo "directo: falta $p"; mal=1; fi
+  done
+  echo "directo: OBS $ESTUDIO_OBS_VERSION: $ESTUDIO_OBS"
+  echo "directo: codificador: $(codificador) (NVENC si hay codificador de NVIDIA; si no, x264)"
+  tmpd=$(mktemp -d); trap 'rm -rf "$tmpd"' EXIT
+  escenas_para ":99" > "$tmpd/escenas.json"
+  comprueba_escenas "$tmpd/escenas.json" ":99" || mal=1
+  comprueba_clave || mal=1
+  echo "directo: la configuración de OBS, en .data/directo/obs (no en ~/.config/obs-studio); las grabaciones, en video/"
+  [ -n "$cancion" ] && echo "directo: la canción: $cancion"
+  [ "$mal" -eq 0 ] && echo "directo: comprobado"
+  exit $mal
+fi
+
+# --- El directo de verdad ---
+mapfile -t lim < <(puertos_limitador)
+if ! pw-link -o 2>/dev/null | grep -qxF "${lim[0]}" || ! pw-link -o 2>/dev/null | grep -qxF "${lim[1]}"; then
+  echo "directo: no está el limitador del estudio (${lim[0]}, ${lim[1]}): levanta el estudio (nix run .#ide o .#dev)" >&2
+  exit 1
+fi
+if pactl list short sources 2>/dev/null | awk '{ print $2 }' | grep -qxF "$fuente"; then
+  echo "directo: ya hay una fuente $fuente: ¿otro directo abierto?" >&2
+  exit 1
+fi
+comprueba_clave >&2 || exit 1
+mkdir -p "$datos"
+
+pids=()
+para() {
+  trap - EXIT INT TERM
+  for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
+  wait 2>/dev/null
+}
+trap para EXIT
+trap 'exit 130' INT TERM
+
+# La pantalla del directo: Xvfb elige un número libre y lo escribe en el descriptor 5.
+rm -f "$datos/pantalla"
+Xvfb -displayfd 5 -screen 0 "${ancho}x${alto}x24" -nolisten tcp 5>"$datos/pantalla" >"$datos/xvfb.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 100); do [ -s "$datos/pantalla" ] && break; sleep 0.1; done
+[ -s "$datos/pantalla" ] || { echo "directo: la pantalla del directo (Xvfb) no arranca: $datos/xvfb.log" >&2; exit 1; }
+pantalla=":$(tr -dc 0-9 < "$datos/pantalla")"
+
+# La fuente de audio: un loopback de PipeWire (entrada sin enchufar sola; salida, una fuente de audio con prioridad
+# mínima, para que nunca pase a ser el micro por defecto de nadie).
+pw-loopback -n "$fuente" \
+  --capture-props="{ node.name = \"$fuente-entrada\" node.description = \"Estudio: directo (entrada)\" node.autoconnect = false media.class = Stream/Input/Audio }" \
+  --playback-props="{ node.name = \"$fuente\" node.description = \"$descripcion\" media.class = Audio/Source node.autoconnect = false node.virtual = true priority.session = 1 priority.driver = 1 }" \
+  >"$datos/fuente.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 50); do pw-link -i 2>/dev/null | grep -qxF "$fuente-entrada:input_FR" && break; sleep 0.1; done
+
+# Los cables de la fuente: los dos del limitador, y ninguno más (si aparece otro, se quita).
+cables() {
+  local entrada=("$fuente-entrada:input_FL" "$fuente-entrada:input_FR") i a b hay
+  while true; do
+    # Los enlaces que llegan a la entrada, «origen<tab>destino» (pw-link -l: el puerto y, debajo, «|<- origen»).
+    hay=$(pw-link -l 2>/dev/null | awk '/^[^ ]/ { p = $0; next } /\|<-/ { sub(/^ *\|<- */, ""); print $0 "\t" p }')
+    for i in 0 1; do
+      grep -qxF "${lim[$i]}"$'\t'"${entrada[$i]}" <<< "$hay" || pw-link "${lim[$i]}" "${entrada[$i]}" >/dev/null 2>&1
+    done
+    while IFS=$'\t' read -r a b; do
+      case "$b" in "${entrada[0]}" | "${entrada[1]}") ;; *) continue ;; esac
+      if [ "$a" != "${lim[0]}" ] && [ "$a" != "${lim[1]}" ]; then
+        pw-link -d "$a" "$b" >/dev/null 2>&1 && echo "directo: quito un cable que no es del limitador: $a -> $b"
+      fi
+    done <<< "$hay"
+    sleep 2
+  done
+}
+cables >"$datos/cables.log" 2>&1 &
+pids+=($!)
+
+# Las tres ventanas, en la pantalla del directo. Sin gestor de ventanas, se colocan con xdotool, y no una vez: Spacemacs
+# cambia el tamaño de su ventana al acabar de cargar. Cada 3 s, cada una a su sitio y projectM y cava por encima.
+ventanas() { # «PID X Y ANCHO ALTO» por línea
+  local pid x y an al w
+  while true; do
+    while read -r pid x y an al; do
+      w=$(DISPLAY=$pantalla xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -1)
+      [ -n "$w" ] || continue
+      DISPLAY=$pantalla xdotool windowmove "$w" "$x" "$y" windowsize "$w" "$an" "$al" >/dev/null 2>&1
+      [ "$x" -eq 0 ] || DISPLAY=$pantalla xdotool windowraise "$w" >/dev/null 2>&1
+    done <<< "$1"
+    sleep 3
+  done
+}
+letra=${ESTUDIO_DIRECTO_LETRA:-200}
+DISPLAY=$pantalla ESTUDIO_DATOS="$datos/editor" "$ESTUDIO_EDITOR" \
+  --eval "(progn (set-face-attribute 'default nil :height $letra) (global-auto-revert-mode 1))" \
+  ${cancion:+"$cancion"} >"$datos/editor.log" 2>&1 &
+pids+=($!); ed=$!
+# projectM, con la fuente del directo por su descripción (-d): sin ella, SDL (por PipeWire) coge el micro por defecto,
+# y PULSE_SOURCE no le hace nada.
+DISPLAY=$pantalla XDG_CONFIG_HOME="$datos/projectm" projectMSDL -d "$descripcion" --width 640 --height 540 >"$datos/projectm.log" 2>&1 &
+pids+=($!); pm=$!
+sed "s|^source = .*|source = $fuente|" "$ESTUDIO_CAVA_CONF" > "$datos/cava.conf"
+DISPLAY=$pantalla xterm -bg black -fg white -fa Monospace -fs 12 -geometry 80x24 -e cava -p "$datos/cava.conf" \
+  >"$datos/cava.log" 2>&1 &
+pids+=($!); cv=$!
+ventanas "$ed 0 0 1280 $alto
+$pm 1280 0 640 540
+$cv 1280 540 640 540" >"$datos/ventanas.log" 2>&1 &
+pids+=($!)
+
+cod=$(prepara_obs "$pantalla")
+if ! comprueba_escenas "$obsdir/basic/scenes/Estudio.json" "$pantalla" >"$datos/escenas.log"; then
+  cat "$datos/escenas.log" >&2; exit 1
+fi
+echo "directo: pantalla del directo $pantalla (editor, projectM y cava); audio, $fuente (solo el limitador); codificador $cod" >&2
+if [ -n "$ensayo" ]; then
+  echo "directo: ENSAYO: OBS graba en video/ y no emite; ciérralo para acabar" >&2
+else
+  echo "directo: OBS abierto con la escena Directo. El botón «Iniciar transmisión» lo pulsas tú; ciérralo para acabar" >&2
+fi
+# NVENC: OBS lo prueba con su ayudante obs-nvenc-test, que en nixpkgs no lleva la ruta del driver: sin ella no encuentra
+# libnvidia-encode y OBS se queda en x264 sin decir nada en la ventana. Se le da por el entorno.
+driver=""
+[ "$cod" != nvenc ] || [ ! -d /run/opengl-driver/lib ] || driver=/run/opengl-driver/lib
+LD_LIBRARY_PATH="${driver}${LD_LIBRARY_PATH:+${driver:+:}$LD_LIBRARY_PATH}" \
+  XDG_CONFIG_HOME="$datos/obs" "$ESTUDIO_OBS" --multi --profile Estudio --collection Estudio --scene Directo \
+  --disable-shutdown-check --disable-updater --disable-missing-files-check ${ensayo:+--startrecording} \
+  >"$datos/obs.log" 2>&1
+[ -z "$ensayo" ] || echo "directo: el ensayo, en $(find "$raiz/video" -name "*.mkv" -newer "$datos/pantalla" 2>/dev/null | sort | tail -1)" >&2
