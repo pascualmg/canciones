@@ -253,7 +253,10 @@
             ESTUDIO_CAVA_CONF = ./estudio/cava.conf;
             FONTCONFIG_FILE = fuentes;
           };
-        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
+        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] {
+          # ESTUDIO_REC_PISTAS (.#grabar --pistas): las capas de Surge XT, de «instrumentos».
+          ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
+        };
         # .#nueva NOMBRE: una canción desde la plantilla (cabecera, setcps, seccion, programas y bends, resetCycles).
         nueva = guion "nueva" ./estudio/nueva.sh [ pkgs.gawk ] {
           ESTUDIO_PLANTILLA = ./estudio/nueva.plantilla;

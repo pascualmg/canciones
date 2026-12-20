@@ -4,6 +4,7 @@
 # Por canción: arranca Tidal en silencio (silencio.ghci: sin destinos, no manda nada a SuperDirt), le manda la
 # canción sentencia a sentencia (trocear.awk) y al final consulta 128 ciclos de cada capa, para que salga también un
 # error que Tidal solo ve al tocar. Sin argumentos, todas las .tidal del proyecto (las que git conoce).
+# Antes, las muestras: cada carpeta de samples/ con su origen y su licencia en samples/README.org (muestras()).
 # Sale con 0 si todas evalúan, 1 si alguna no (dice la canción, la línea y el error) o si no hay ninguna, y 2 si
 # falta algo del estudio.
 set -uo pipefail
@@ -32,7 +33,38 @@ do { pm <- EstudioM.readMVar (EstudioT.sPMapMV tidalInst)
    ; n `seq` putStrLn ("@@capas " ++ show (EstudioMapa.size pm)) }
 :}'
 
+# Las muestras propias (samples/NOMBRE/, una carpeta por «s "NOMBRE"»): cada carpeta con audio tiene su fila en
+# samples/README.org (| NOMBRE | origen | autor | licencia |), con el origen y la licencia escritos. Una fila de una
+# carpeta que no está solo es un aviso: el audio puede no ir en git (un .gitignore con *.wav). Sin samples/, nada.
+muestras() {
+  local fichas=samples/README.org mal=0 carpeta fila filas
+  [ -d samples ] || return 0
+  if [ ! -f "$fichas" ]; then
+    echo "check: samples/ no tiene README.org (una fila por carpeta: | carpeta | origen | autor | licencia |)"
+    return 1
+  fi
+  # Las filas de datos: las de la tabla que no son la cabecera (la primera) ni las rayas.
+  filas=$(awk -F'|' '/^[ \t]*\|/ && !/^[ \t]*\|-/ { n++; if (n == 1) next
+      for (i = 2; i <= 5; i++) { gsub(/^[ \t]+|[ \t]+$/, "", $i) } print $2 "\t" $3 "\t" $5 }' "$fichas")
+  while IFS= read -r carpeta; do
+    fila=$(awk -F'\t' -v c="$carpeta" '$1 == c' <<< "$filas")
+    if [ -z "$fila" ]; then
+      echo "check: samples/$carpeta no está en samples/README.org (su origen y su licencia)"; mal=1
+    elif [ -z "$(cut -f2 <<< "$fila")" ] || [ -z "$(cut -f3 <<< "$fila")" ]; then
+      echo "check: samples/$carpeta: en samples/README.org le falta el origen o la licencia"; mal=1
+    fi
+  done < <(find samples -mindepth 2 -maxdepth 2 -type f \( -iname '*.wav' -o -iname '*.flac' -o -iname '*.aif*' \
+      -o -iname '*.ogg' -o -iname '*.mp3' \) | cut -d/ -f2 | sort -u)
+  while IFS=$'\t' read -r carpeta _; do
+    [ -z "$carpeta" ] || [ -d "samples/$carpeta" ] ||
+      echo "check: aviso: samples/README.org habla de «$carpeta», que no está en samples/ (¿su audio no va en git?)"
+  done <<< "$filas"
+  [ "$mal" -eq 1 ] || echo "check: samples/: cada carpeta tiene su origen y su licencia en samples/README.org"
+  return "$mal"
+}
+
 rc=0
+muestras || rc=1
 for c in "${canciones[@]}"; do
   if [ ! -f "$c" ]; then echo "check: $c: no existe"; rc=1; continue; fi
   salida=$({

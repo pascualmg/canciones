@@ -1,0 +1,10 @@
+#+TITLE: Las muestras propias
+
+Cada carpeta de =samples/= es un =s "NOMBRE"= en Tidal (SuperDirt las carga al arrancar =nix run .#dev=). Cada una
+tiene aquí su fila con de dónde sale, quién la hizo y su licencia: =nix run .#check= (y =nix flake check=) falla si
+una carpeta con audio no está en la tabla o si le falta el origen o la licencia; si la tabla habla de una carpeta
+que no está (el audio va fuera de git: *.wav está en .gitignore), solo avisa.
+
+| Carpeta | Origen                                                                     | Autor         | Licencia |
+|---------+----------------------------------------------------------------------------+---------------+----------|
+| pluma   | «Pencil» (BigSoundBank #0221): lápiz escribiendo en papel, troceado en 8 | Joseph Sardin | CC0      |

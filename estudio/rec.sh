@@ -27,6 +27,7 @@ fi
 lim="limitador${ESTUDIO_SUFIJO:-}" sc="${ESTUDIO_SC_JACK:-SuperCollider}"
 if [ -n "${ESTUDIO_REC_PUERTOS:-}" ]; then
   izq=${ESTUDIO_REC_PUERTOS%%,*} der=${ESTUDIO_REC_PUERTOS##*,}
+  [ "$izq,$der" = "$ESTUDIO_REC_PUERTOS" ] || { echo "rec: ESTUDIO_REC_PUERTOS son dos puertos («L,R»)" >&2; exit 2; }
 elif grep -qxF "$lim:Output L" <<< "$puertos"; then
   izq="$lim:Output L" der="$lim:Output R"
 elif grep -qxF "$sc:out_1" <<< "$puertos"; then
@@ -42,7 +43,29 @@ de_captura() {
   conjack jack_lsp -p "$p" 2>/dev/null | grep -q "physical" && return 0
   grep -Eqi "(capture|mic|input|source)[^:]*:|:(capture|mic)" <<< "$p" && ! grep -q "^SuperCollider:\|^limitador:" <<< "$p"
 }
-for p in "$izq" "$der"; do
+# Lo que se graba: la salida (L y R) y, con ESTUDIO_REC_PISTAS=1, detrás, una pareja por pista (stems): cada capa de
+# Surge XT tras su compresor (comp-CAPA), las capas GM (gm), la sala, el bombo (la orbit 1 de SuperDirt, out_3 y
+# out_4) y el resto de SuperDirt (out_1 y out_2); las que no están en el grafo, no. Las pistas van antes del EQ y del
+# limitador: sumadas no dan la salida. Sus nombres, en orden, en FICHERO.pistas.
+graba=("$izq" "$der")
+if [ -n "${ESTUDIO_REC_PISTAS:-}" ]; then
+  : "${ESTUDIO_INSTRUMENTOS:?se lanza con nix run .#grabar}"
+  instrumentos=instrumentos; [ -f "$instrumentos" ] || instrumentos=$ESTUDIO_INSTRUMENTOS
+  s=${ESTUDIO_SUFIJO:-}
+  : >"$fichero.pistas"
+  while IFS=$'\t' read -r nombre l r; do
+    { grep -qxF "$l" <<< "$puertos" && grep -qxF "$r" <<< "$puertos"; } || continue
+    graba+=("$l" "$r"); echo "$nombre" >>"$fichero.pistas"
+  done < <(
+    awk '$1 == "capa" { print $2 }' "$instrumentos" | while read -r c; do printf '%s\t%s\t%s\n' "$c" "comp-$c$s:Output L" "comp-$c$s:Output R"; done
+    printf '%s\t%s\t%s\n' gm "gm$s:left" "gm$s:right" sala "sala$s:Audio Output 1" "sala$s:Audio Output 2" \
+      bombo "$sc:out_3" "$sc:out_4" superdirt "$sc:out_1" "$sc:out_2")
+fi
+pistas_dice() {
+  [ "${#graba[@]}" -gt 2 ] || return 0
+  printf ' y %d pistas detrás (%s)' $(( ${#graba[@]} / 2 - 1 )) "$(paste -sd, "$fichero.pistas" | sed 's/,/, /g')"
+}
+for p in "${graba[@]}"; do
   grep -qxF "$p" <<< "$puertos" || { echo "rec: el puerto «$p» no existe" >&2; exit 1; }
   if de_captura "$p"; then
     echo "rec: «$p» es una entrada de captura (micro o línea): no la grabo" >&2
@@ -60,15 +83,19 @@ if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
       /^[^ \t]/ { puerto = $0; next }
       index(puerto, n) == 1 && /\|<-/ { sub(/^[ \t]*\|<- /, ""); print }'
   }
-  echo "rec: grabando «$izq» y «$der» en $fichero (Ctrl+C para parar)" >&2
-  pw-record --target 0 -P "{ node.name = \"$nodo\" media.role = \"Production\" }" --channels 2 --format s24 \
-    "$fichero" &
+  echo "rec: grabando «$izq» y «$der» en $fichero$(pistas_dice) (Ctrl+C para parar)" >&2
+  # Estéreo, FL y FR; con pistas, AUX0, AUX1… (un canal por puerto, en el orden de «graba»).
+  canales=(FL FR)
+  if [ "${#graba[@]}" -gt 2 ]; then canales=(); for i in "${!graba[@]}"; do canales+=("AUX$i"); done; fi
+  pw-record --target 0 -P "{ node.name = \"$nodo\" media.role = \"Production\" }" --channels "${#graba[@]}" \
+    --channel-map "$(IFS=,; echo "${canales[*]}")" --format s24 "$fichero" &
   grabador=$!
-  for _ in $(seq 50); do pw-link -i 2>/dev/null | grep -qxF "$nodo:input_FR" && break; sleep 0.1; done
-  if ! pw-link "$izq" "$nodo:input_FL" || ! pw-link "$der" "$nodo:input_FR"; then
+  for _ in $(seq 50); do pw-link -i 2>/dev/null | grep -qxF "$nodo:input_${canales[-1]}" && break; sleep 0.1; done
+  for i in "${!graba[@]}"; do
+    pw-link "${graba[$i]}" "$nodo:input_${canales[$i]}" && continue
     kill -INT "$grabador" 2>/dev/null; wait "$grabador" 2>/dev/null; rm -f "$fichero"
-    echo "rec: no puedo enlazar el grabador a «$izq» y «$der»" >&2; exit 1
-  fi
+    echo "rec: no puedo enlazar el grabador a «${graba[$i]}»" >&2; exit 1
+  done
 else
   llega() {
     jack_lsp -c 2>/dev/null | awk '
@@ -76,8 +103,8 @@ else
       { sub(/^[ \t]+/, "") }
       puerto ~ /^jackrec[^:]*:input/ { print }'
   }
-  echo "rec: grabando «$izq» y «$der» en $fichero (Ctrl+C para parar)" >&2
-  jack_rec -f "$fichero" -d 86400 -b 24 "$izq" "$der" &
+  echo "rec: grabando «$izq» y «$der» en $fichero$(pistas_dice) (Ctrl+C para parar)" >&2
+  jack_rec -f "$fichero" -d 86400 -b 24 "${graba[@]}" &
   grabador=$!
 fi
 # El grabador puede quedarse colgado al cerrar desde su manejador de señales: si en 2 s no ha salido, se le mata (la
@@ -92,7 +119,7 @@ fin=$((SECONDS + ${ESTUDIO_REC_VIGILA:-5}))
 while [ $SECONDS -lt $fin ] && kill -0 "$grabador" 2>/dev/null; do
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    if [ "$p" != "$izq" ] && [ "$p" != "$der" ]; then
+    if ! grep -qxF -- "$p" <<< "$(printf '%s\n' "${graba[@]}")"; then
       para; wait "$grabador" 2>/dev/null
       rm -f "$fichero"
       echo "rec: al grabador le llega «$p», que no es la salida del estudio (¿el micro?): paro y borro $fichero" >&2
@@ -103,15 +130,16 @@ while [ $SECONDS -lt $fin ] && kill -0 "$grabador" 2>/dev/null; do
 done
 wait "$grabador"; while kill -0 "$grabador" 2>/dev/null; do wait "$grabador"; done
 trap - INT TERM
-
-# jack_rec sale por la señal sin cerrar la cabecera del WAV: se arreglan los dos tamaños (RIFF y data), si la
-# cabecera es la canónica de 44 bytes (la de pw-record ya sale cerrada).
+# jack_rec sale por la señal sin cerrar la cabecera del WAV: se arreglan los dos tamaños (RIFF y data). El trozo
+# «data» está en el byte 36 en la cabecera canónica (estéreo) y más adelante en la de muchos canales (WAVE_FORMAT_
+# EXTENSIBLE, con las pistas): se busca en los primeros 256 bytes (la de pw-record ya sale cerrada: no cambia).
 le32() { local n=$1; printf '%b' "$(printf '\\0%03o\\0%03o\\0%03o\\0%03o' $((n & 255)) $((n >> 8 & 255)) $((n >> 16 & 255)) $((n >> 24 & 255)))"; }
 [ -s "$fichero" ] || { echo "rec: no se ha grabado nada" >&2; exit 1; }
-if [ "$(dd if="$fichero" bs=1 skip=36 count=4 status=none)" = data ]; then
+datos_en=$(head -c 256 "$fichero" | grep -abo data | head -1 | cut -d: -f1)
+if [ -n "$datos_en" ]; then
   tam=$(stat -c %s "$fichero")
   le32 $((tam - 8)) | dd of="$fichero" bs=1 seek=4 conv=notrunc status=none
-  le32 $((tam - 44)) | dd of="$fichero" bs=1 seek=40 conv=notrunc status=none
+  le32 $((tam - datos_en - 8)) | dd of="$fichero" bs=1 seek=$((datos_en + 4)) conv=notrunc status=none
 fi
 
 pico() { sox "$fichero" -n remix "$1" stat 2>&1 | awk '/Maximum amplitude/ { print $3 }'; }

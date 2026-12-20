@@ -53,6 +53,7 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 | =nix run .#editor= | El editor: Spacemacs, configurado en el repo y fácil aunque no hayas visto Emacs (F5 toca, F6 el bloque, F8 para, F1 ayuda); todo de Nix, no baja nada |
 | =nix run .#editor-simple= | El de repuesto, sin Spacemacs (un Emacs con el aire de Doom) |
 | =nix run .#rec -- x.wav= | Graba lo que suena (Ctrl+C para parar) |
+| =nix run .#grabar -- tidal/x.tidal [--pistas]= | La canción entera en un ogg masterizado; con =--pistas=, también una pista por capa (stems) |
 | =nix run .#check= | Cada canción evalúa, sin sonar (también en =nix flake check=) |
 | =nix run .#test= | El estudio arranca, contra un JACK de mentira y sin sonar |
 | =nix develop= | audacity, =piano= (VMPK + FluidSynth; ojo: el teclado aún no se conecta solo al piano), mixxx y ffmpeg |
@@ -92,3 +93,4 @@ mando MIDI (CC 1). Detalles en la cabecera de =estudio/red.sh= y =estudio/mesa.s
 
 - =samples/pluma/=: lápiz escribiendo en papel, troceado en 8. Original: «Pencil» (BigSoundBank #0221,
   Joseph Sardin), licencia CC0. El SuperDirt de =nix run .#dev= los carga desde aquí.
+- El origen y la licencia de cada carpeta, en =samples/README.org=: =nix run .#check= falla si alguna no tiene su fila.

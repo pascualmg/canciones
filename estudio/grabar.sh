@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# grabar.sh CANCIÓN.tidal [-o SALIDA.ogg] [--cola S]: la canción de punta a punta, en un ogg masterizado. Es
+# grabar.sh CANCIÓN.tidal [-o SALIDA.ogg] [--cola S] [--pistas]: la canción de punta a punta, en un ogg masterizado. Es
 # «nix run .#grabar -- CANCIÓN.tidal», con el estudio levantado (nix run .#dev).
 #
 #   1. graba la salida del estudio (.#rec: el limitador, en estéreo, nunca el micro) en .data/grabar/NOMBRE-bruto.wav;
@@ -11,6 +11,9 @@
 #      en dos pasadas y lineal) y lo guarda en ogg (Vorbis), por defecto .data/grabar/NOMBRE.ogg;
 #   5. dice cómo ha quedado: la sonoridad y el pico real del ogg, y el nivel de L, de R y de L-R (lo que no está en el
 #      centro: el estéreo de verdad).
+#   6. con --pistas, además, una pista por capa (stems; .#rec con ESTUDIO_REC_PISTAS: cada capa de Surge XT tras su
+#      compresor, las GM, la sala, el bombo y el resto de SuperDirt), grabadas a la vez que la salida, en WAV de 24 bits
+#      sin masterizar y recortadas igual que ella: en .data/grabar/NOMBRE-pistas/PISTA.wav.
 #
 # Ctrl+C para la canción y la grabación (y no masteriza). Sale con 1 si algo falla o si el ogg no llega a lo pedido.
 # ESTUDIO_GRABAR_TOCA: otra orden para empezar a tocar (recibe la canción; la usa .#test); ESTUDIO_GRABAR_TRAZA=1:
@@ -23,13 +26,14 @@ exec </dev/null
 : "${ESTUDIO_REC:?se lanza con nix run .#grabar}" "${ESTUDIO_TOCAR:?se lanza con nix run .#grabar}"
 : "${ESTUDIO_COMPAS_BIN:?se lanza con nix run .#grabar}" "${ESTUDIO_CABECERA:?se lanza con nix run .#grabar}"
 
-uso() { echo "uso: nix run .#grabar -- CANCIÓN.tidal [-o SALIDA.ogg] [--cola SEGUNDOS]" >&2; exit 2; }
-cancion="" salida="" cola=4 lufs=-14 tp=-1
+uso() { echo "uso: nix run .#grabar -- CANCIÓN.tidal [-o SALIDA.ogg] [--cola SEGUNDOS] [--pistas]" >&2; exit 2; }
+cancion="" salida="" cola=4 lufs=-14 tp=-1 pistas=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) shift; salida=${1:-} ;;
     --cola) shift; cola=${1:-} ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --pistas) pistas=1 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) uso ;;
     *) cancion=$1 ;;
   esac
@@ -52,7 +56,7 @@ salida=${salida:-$datos/$nombre.ogg}
 bruto="$datos/$nombre-bruto.wav"
 compas="${ESTUDIO_COMPAS:-${ESTUDIO_DATA:-$raiz/.data}/compas}"
 export ESTUDIO_COMPAS="$compas"
-rm -f "$compas" "$bruto"
+rm -f "$compas" "$bruto" "$datos/$nombre-todo.wav" "$datos/$nombre-todo.wav.pistas"
 
 rec="" toca=""
 para() {
@@ -63,7 +67,9 @@ para() {
 trap 'echo "grabar: cortado: paro la canción y la grabación (sin masterizar)" >&2; para; exit 1' INT TERM
 
 # 1. Grabar.
-setsid "$ESTUDIO_REC" "$bruto" >"$datos/rec.log" 2>&1 &
+# Con --pistas, la salida y las pistas en un solo WAV de muchos canales (a la vez, sin desfase); luego se separan.
+todo="$bruto"; [ -z "$pistas" ] || todo="$datos/$nombre-todo.wav"
+setsid env ESTUDIO_REC_PISTAS="$pistas" "$ESTUDIO_REC" "$todo" >"$datos/rec.log" 2>&1 &
 rec=$!
 for _ in $(seq 100); do grep -q "rec: grabando" "$datos/rec.log" 2>/dev/null && break; kill -0 "$rec" 2>/dev/null || break; sleep 0.1; done
 if ! grep -q "rec: grabando" "$datos/rec.log" 2>/dev/null; then
@@ -95,12 +101,26 @@ wait "$rec"; rc=$?
 rec=""
 cat "$datos/rec.log" >&2
 [ "$rc" -eq 0 ] || { echo "grabar: la grabación ha fallado (sale con $rc)" >&2; exit 1; }
+[ -z "$pistas" ] || sox "$todo" "$bruto" remix 1 2 || exit 1
 
 # 4. Recortar el silencio del principio, masterizar y a ogg.
 recortado="$datos/$nombre-recortado.wav"
 sox "$bruto" "$recortado" silence 1 0.01 0.05% || exit 1
 antes=$(soxi -D "$bruto") despues=$(soxi -D "$recortado")
 echo "grabar: quito $(awk -v a="$antes" -v d="$despues" 'BEGIN { printf "%.2f", a - d }') s de silencio del principio" >&2
+# 6. Las pistas (--pistas): cada pareja de canales tras la salida, con lo mismo quitado del principio.
+if [ -n "$pistas" ]; then
+  dir="$datos/$nombre-pistas"
+  rm -rf "$dir"; mkdir -p "$dir"
+  quitado=$(awk -v a="$antes" -v d="$despues" 'BEGIN { printf "%.6f", a - d }')
+  i=3
+  while read -r pista; do
+    sox "$todo" -b 24 "$dir/$pista.wav" remix "$i" $((i + 1)) trim "$quitado" || exit 1
+    echo "grabar: pista $pista: $dir/$pista.wav (pico $(sox "$dir/$pista.wav" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 }'))" >&2
+    i=$((i + 2))
+  done <"$todo.pistas"
+  [ "$i" -gt 3 ] || echo "grabar: --pistas: no había ninguna pista que grabar (¿está el rack?)" >&2
+fi
 medida=$(ffmpeg -nostdin -hide_banner -nostats -i "$recortado" -af "loudnorm=I=$lufs:TP=$tp:LRA=11:print_format=json" \
   -f null - 2>&1 | sed -n '/^{/,/^}/p')
 m() { jq -r ".$1" <<< "$medida"; }

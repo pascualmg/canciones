@@ -247,7 +247,7 @@ toca='sleep 2; for c in $(seq 0 19); do oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dir
 # la entrada si la tiene); lo que no lee se queda para quien venga después (aquí, el cat).
 printf 'echo lo-de-detras-1\necho lo-de-detras-2\n' >"$tmp/detras"
 (
-  ESTUDIO_GRABAR_TOCA="$toca" setsid timeout 90 grabar-cancion "$tmp/corta.tidal" -o "$tmp/corta.ogg" --cola 1 \
+  ESTUDIO_GRABAR_TOCA="$toca" setsid timeout 90 grabar-cancion "$tmp/corta.tidal" -o "$tmp/corta.ogg" --cola 1 --pistas \
     >"$tmp/grabar.log" 2>&1
   r=$?
   cat >"$tmp/sobra"
@@ -277,6 +277,25 @@ if cmp -s "$tmp/detras" "$tmp/sobra"; then
   echo "test: grabar no se come la entrada (lo que viene detrás en un «bash -s <<EOF» sigue ahí)"
 else
   echo "test: grabar se come la entrada: de «$(paste -sd'|' "$tmp/detras")» queda «$(paste -sd'|' "$tmp/sobra" 2>/dev/null)»"; exit 1
+fi
+# --pistas: una pista por capa, grabada a la vez que la salida y recortada igual. Las notas van solo al arpegio: su
+# pista suena, la del bajo es silencio, y todas duran lo que la salida recortada.
+pistas="$ESTUDIO_DATA/grabar/corta-pistas"
+pico_de() { sox "$1" -n stat 2>&1 | awk '/Maximum amplitude/ { print $3 + 0 }'; }
+dura_de() { soxi -D "$1" 2>/dev/null; }
+salida_dura=$(dura_de "$ESTUDIO_DATA/grabar/corta-recortado.wav")
+mal=""
+for p in arpegio bajo colchon melodia; do
+  [ -f "$pistas/$p.wav" ] || mal+=" falta $p.wav;"
+  awk -v a="$(dura_de "$pistas/$p.wav")" -v b="$salida_dura" 'BEGIN { exit !(a - b < 0.01 && b - a < 0.01) }' ||
+    mal+=" $p dura $(dura_de "$pistas/$p.wav") (la salida, $salida_dura);"
+done
+pa=$(pico_de "$pistas/arpegio.wav") pb=$(pico_de "$pistas/bajo.wav")
+awk -v a="${pa:-0}" -v b="${pb:-1}" 'BEGIN { exit !(a > 0.01 && b < 0.001) }' || mal+=" pico del arpegio ${pa:-?}, del bajo ${pb:-?};"
+if [ -z "$mal" ]; then
+  echo "test: grabar --pistas da una pista por capa, igual de larga que la salida: el arpegio suena (pico $pa) y el bajo, no"
+else
+  echo "test: grabar --pistas:$mal"; ls -la "$pistas"; grep "pista" "$tmp/grabar.log"; exit 1
 fi
 
 # Dos platos a la vez: un segundo estudio (ESTUDIO_PLATO=b: sus puertos, su carpeta y «-b» en sus nombres de JACK)

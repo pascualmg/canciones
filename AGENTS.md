@@ -36,7 +36,9 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   - `nix run .#grabar -- tidal/x.tidal [-o x.ogg]`: la canción de punta a punta en un ogg masterizado. Graba,
     la toca desde el compás 0, para sola tras el último compás de la cabecera (`-- N compases`, o el final de la
     última sección) más 4 s de cola, quita el silencio del principio, masteriza a -14 LUFS con el pico real a
-    -1 dBTP y dice la sonoridad y el nivel de L, R y L-R. Por defecto, en `.data/grabar/x.ogg`.
+    -1 dBTP y dice la sonoridad y el nivel de L, R y L-R. Por defecto, en `.data/grabar/x.ogg`. Con `--pistas`,
+    además una pista por capa (stems: cada Surge, GM, sala, bombo y el resto de SuperDirt) en
+    `.data/grabar/x-pistas/`, sin masterizar y antes del EQ y el limitador.
   - `nix run .#directo -- [tidal/x.tidal]`: el directo en Twitch. Abre OBS (el del flake, con NVENC si la máquina lo
     tiene) con la escena del directo: el editor con la canción en grande, projectM y cava, en una pantalla propia (nunca
     se ve el escritorio de quien emite). El audio sale solo del limitador del estudio: ni micro ni escritorio. El botón
