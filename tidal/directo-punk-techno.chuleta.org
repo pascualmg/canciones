@@ -1,0 +1,71 @@
+#+TITLE: Chuleta del directo: punk contra techno oscuro
+#+DATE: 2026-12-20
+
+Para tocar =tidal/directo-punk-techno.tidal= en vivo. 140 BPM y Mi menor. Una vuelta del set son 96 compases (unos
+2 min 45 s); después vuelve a empezar, salvo que se cambie la lista.
+
+* Antes de empezar
+
+1. El estudio levantado: =nix run .#dev=, o =nix run .#ide=, que lo trae todo. Las capas GM tienen que salir en el
+   panel: =distorsion=, =saturada=, =apagada=, =armonicos= y =bajogm=.
+2. =nix run .#tocar -- tidal/directo-punk-techno.tidal=. Esto manda =hush=, el set y =resetCycles=: empieza en el
+   compás 0.
+3. *A partir de aquí, nada de =hush= ni =resetCycles=.* Los cambios en vivo son líneas sueltas: se escriben en
+   =.data/jam-cambio.tidal= y se mandan con =nix run .#tocar -- .data/jam-cambio.tidal=. La música no se corta.
+
+* Qué suena en cada tramo
+
+| Compases | Tramo   | Qué tiene que oírse                                                      | Ojo                                  |
+|----------+---------+--------------------------------------------------------------------------+--------------------------------------|
+| 0-7      | INTRO   | Colchón oscuro, acople de guitarra (armónicos) y voz de máquina lenta. El bombo entra en el 4, apagado | Que no se coma la voz        |
+| 8-23     | TECNO   | Bombo 909 a negras, bajo que retumba, palmas, ruido arriba; el arpegio ácido entra en el 12 | Es el tramo más flojo de volumen |
+| 24-39    | PUNK    | Verso (24-31) con chug apagado; estribillo (32-39) con guitarras abiertas, platos, melodía y grito | Las guitarras GM, a 1.4 de ganancia |
+| 40-47    | SUBIDA  | Sin bombo: redoble que se acelera y guitarras que trepan un grado por compás | El último compás corta a la mitad    |
+| 48-63    | CHOQUE  | Guitarras y melodía del punk sobre el bombo y el bajo del tecno           | El momento del set                   |
+| 64-71    | RUPTURA | Se cae todo: acople, colchón, voz y una caja lejana                       | Silencio que respira                 |
+| 72-79    | SUBIDA  | Otra subida, ahora hacia el final                                         |                                      |
+| 80-95    | FINAL   | El choque con la melodía doblada una octava arriba                       |                                      |
+
+* Movimientos en vivo (copiar, pegar y mandar)
+
+Las funciones que hay a mano: =toca=, =sin=, =solo=, =alto=, =subida=, =en= y =++=.
+
+Quedarse en un trozo hasta nuevo aviso (bucle):
+#+BEGIN_SRC haskell
+p "set" $ toca choque
+#+END_SRC
+
+El punk sin guitarras, solo batería, bajo y grito (para que el público pida las guitarras):
+#+BEGIN_SRC haskell
+p "set" $ toca (sin ["guitarra", "guitarra2", "apagada"] punk)
+#+END_SRC
+
+Meter las guitarras del punk encima de lo que suene, sin cambiar lo demás:
+#+BEGIN_SRC haskell
+p "extra" $ toca (solo ["guitarra", "guitarra2"] punk)
+#+END_SRC
+(Quitarlas: =p "extra" silence=.)
+
+Alargar el choque y repetir la ruptura (el set es una lista: cambiarla y volver a mandarla):
+#+BEGIN_SRC haskell
+p "set" $ stack [en 0 16 choque, en 16 24 ruptura, en 24 32 (subida choque), en 32 48 final, en 48 96 tecno]
+#+END_SRC
+
+Más rápido o más lento (todo el set a la vez):
+#+BEGIN_SRC haskell
+setcps (150/60/4)
+#+END_SRC
+
+Cerrar el directo: la ruptura en bucle y, cuando se apague, silencio:
+#+BEGIN_SRC haskell
+p "set" $ toca ruptura
+#+END_SRC
+y después =nix run .#tocar -- --parar=.
+
+* Si algo falla en directo
+
+- *Una línea da error*: Tidal la rechaza y lo demás sigue sonando. Se arregla y se vuelve a mandar. Antes de cada
+  directo, =nix run .#check -- tidal/directo-punk-techno.tidal=.
+- *Las guitarras no suenan*: el proceso =gm= del panel. Si no está, reiniciar =.#dev= (corta la música).
+- *Un trozo nuevo con =sin=/=solo= revienta con «(==): not supported for patterns»*: falta la firma de tipo (ver la
+  cabecera del =.tidal=).

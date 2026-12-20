@@ -150,6 +150,12 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   suena, mide el monitor (`pw-record` 4 s + `volumedetect`), no mires el registro.
 - **Una ruta sin seguimiento bloquea el `git pull`** si alguien la ha subido mientras: muévela
   aparte y vuelve a tirar.
+- **«(==): not supported for patterns» al combinar trozos por nombre** (`sin ["bombo"] punk`): con
+  OverloadedStrings, `"bombo"` se toma por un patrón y compararlo revienta al tocar, no al compilar. Ponle
+  firma a la función: `sin :: [String] -> [(String, ControlPattern)] -> [(String, ControlPattern)]`.
+- **`n` sobre algo que ya es un patrón de control** (`n (escala …)`, si `escala` ya devuelve `n …`) es un
+  error de tipos: Tidal rechaza esa capa y las demás siguen sonando, así que no se nota de oído. Pasa
+  `.#check` a todo lo que se guarde.
 
 ## Trucos que funcionan
 

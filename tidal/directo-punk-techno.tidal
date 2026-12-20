@@ -1,0 +1,103 @@
+-- DIRECTO: PUNK CONTRA TECHNO OSCURO. Para tocar en vivo (Twitch), 140 BPM, Mi menor.
+-- Musica: Pascual. A los mandos: Cecilio. 20-dic-2026.
+--
+-- La idea: la nave de techno oscuro (bombo que no para, bajo que retumba, maquinas) y una banda de punk
+-- (guitarras distorsionadas de verdad, General MIDI, power chords y caja en el 2 y el 4) se van turnando...
+-- hasta que chocan y suenan a la vez. El choque es el punto: dos tribus, un mismo pulso.
+--
+-- COMO ESTA HECHO: cada trozo es una LISTA DE CAPAS CON NOMBRE, [(nombre, patron)]. Asi se pueden combinar
+-- con funciones de Haskell mientras suena:
+--   toca t          todas las capas de un trozo, en un solo patron
+--   sin ns t        el trozo sin esas capas          sin ["bombo"] punk
+--   solo ns t       solo esas capas                   solo ["bajo","bombo"] tecno
+--   a ++ b          dos trozos a la vez               sin ["bombo","caja"] punk ++ solo ["bombo"] tecno
+--   alto t          las mismas capas, una octava arriba
+--   subida t        8 compases que suben hacia lo que venga: redoble que se acelera y guitarras que trepan
+--   en a b t        el trozo suena solo en los compases a..b-1 del set, empezando por SU compas 0
+--
+-- EL SET (96 compases, unos 2 min 45 s por vuelta; en directo se cambia la lista sobre la marcha):
+--    0-7   INTRO: la nave a oscuras, un acople de guitarra y una voz de maquina
+--    8-23  TECNO: bombo a negras, bajo que retumba, maquinas, palmas y un arpegio acido
+--   24-39  PUNK: verso con la palma apagando las cuerdas (chug), estribillo abierto con platos
+--   40-47  SUBIDA hacia el choque
+--   48-63  CHOQUE: guitarras punk sobre el bombo y el bajo del tecno
+--   64-71  RUPTURA: se cae todo, queda el acople, el colchon y la voz
+--   72-79  SUBIDA otra vez
+--   80-95  FINAL: el choque con la melodia una octava arriba
+
+hush
+
+setcps (140/60/4)
+
+-- Los sintes de Surge de este set (los programas estan en instrumentos): bajo Doomsday, colchon Semiconductor,
+-- melodia Moogy Saw, arpegio Trancy. Las guitarras GM no necesitan programa: cada capa ya es su instrumento.
+once $ stack [s "bajo" # midicmd "program" # progNum 8, s "colchon" # midicmd "program" # progNum 6,
+              s "melodia" # midicmd "program" # progNum 9, s "arpegio" # midicmd "program" # progNum 0]
+
+let total = 96 :: Int
+    toca t = stack (map snd t)
+    -- con las firmas: sin ellas, por OverloadedStrings, "bombo" se toma por un patron y compararlo revienta
+    sin, solo :: [String] -> [(String, ControlPattern)] -> [(String, ControlPattern)]
+    sin ns t = [c | c <- t, fst c `notElem` ns]
+    solo ns t = [c | c <- t, fst c `elem` ns]
+    alto t = [(k ++ "-alto", x |+ n 12) | (k, x) <- t]
+    tramo a b = cat [pure (i >= a && i < b) | i <- [0 .. total - 1]] :: Pattern Bool
+    en a b t = mask (tramo a b) (rotR (fromIntegral a) (toca t))
+    -- Mi menor: n 0 es el Do central, asi que +4 lleva la escala a Mi
+    mi o p = n (toScale [0,2,3,5,7,8,10] p + o + 4)
+    -- la progresion: Mi menor, Do, La menor, Si (i, VI, iv, v)
+    prog = "<0 -2 -4 -3>" :: Pattern Int
+    guitarra = 1.4 :: Pattern Double
+
+-- INTRO: la nave a oscuras
+let intro = [
+      ("bombo",   mask "<f!4 t!4>" $ s "909*4" # orbit 1 # lpf 300 # gain 1.1),
+      ("colchon", mi (-12) (prog + "[0,2,4]") # s "colchon" # legato 1.1 # gain 0.8),
+      ("acople",  mi 0 "<4 ~ 2 ~>" # s "armonicos" # legato 4 # gain guitarra # room 0.7),
+      ("voz",     slow 2 $ s "speakspell" # n (irand 12) # speed 0.6 # room 0.9 # gain 0.8)]
+
+-- TECNO: la nave
+let tecno = [
+      ("bombo",     s "909*4" # orbit 1 # gain 1.2 # shape 0.4),
+      ("palmas",    s "~ cp ~ cp" # gain 0.8 # room 0.3),
+      ("charles",   s "~ hh ~ hh ~ hh ~ hh" # gain 0.8),
+      ("ruido",     s "hh*16" # gain (range 0.3 0.55 $ fast 2 sine) # hpf 7000),
+      ("bajo",      mi (-24) (prog + "[~ 0 0 0]*4") # s "bajo" # legato 0.3 # gain 1.05),
+      ("arpegio",   mask "<f!4 t!12>" $ mi 12 (prog + "<[0 3 7 3 0 3 8 3] [0 3 7 3 0 5 8 7]>") # s "arpegio" # sustain 0.1 # gain 0.7),
+      ("industria", sometimesBy 0.4 (# speed 0.5) $ s "~ ~ ~ ~ ~ ~ industrial:4 ~" # gain 0.8 # room 0.4)]
+
+-- PUNK: la banda. Verso (0-7) con la palma apagando las cuerdas; estribillo (8-15) abierto
+let punk = [
+      ("bombo",     s "bd ~ ~ ~ bd ~ bd ~" # orbit 1 # gain 1.15 # shape 0.3),
+      ("caja",      s "~ ~ sn ~ ~ ~ sn ~" # gain 1.1 # shape 0.4 # room 0.2),
+      ("charles",   mask "<t!8 f!8>" $ s "hh*8" # gain 0.75),
+      ("platos",    mask "<f!8 t!8>" $ s "cr*4" # gain 0.65 # cut 1),
+      ("apagada",   mask "<t!8 f!8>" $ mi (-24) (prog + "[0,4]*8") # s "apagada" # legato 0.4 # gain guitarra),
+      ("guitarra",  mask "<f!8 t!8>" $ mi (-24) (prog + "[0,4]*8") # s "distorsion" # legato 0.9 # gain guitarra),
+      ("guitarra2", mask "<f!8 t!8>" $ mi (-12) (prog + "[0,4] ~ [0,4] ~ [0,4] [0,4] ~ [0,4]") # s "saturada" # legato 0.9 # gain (guitarra * 0.7)),
+      ("bajogm",    mi (-36) (prog + "0*8") # s "bajogm" # legato 0.8 # gain guitarra),
+      ("melodia",   mask "<f!8 t!8>" $ mi 12 "<[4 4 4 ~ 4 5 4 2] [0 0 0 ~ 0 2 4 ~] [4 4 4 ~ 4 5 7 5] [4 ~ 2 ~ 0 ~ ~ ~]>" # s "melodia" # legato 0.8 # gain 0.9),
+      ("grito",     mask "<f!8 t!8>" $ s "~ ~ ~ ~ ~ ~ [speakspell speakspell] ~" # n "<3 5>" # crush 6 # gain 1)]
+
+-- LA SUBIDA: lo que haya, sin bombo ni caja, mas un redoble que se acelera y guitarras que trepan
+let subida t = sin ["bombo", "caja", "palmas"] t ++ [
+      ("redoble", s "<[sn*4]!2 [sn*8]!2 [sn*16]!3 [sn*16 ~]>" # gain (slow 8 $ range 0.5 1.1 saw)),
+      ("trepa",   mi (-12) ("<0 1 2 3 4 5 6 7>" + "[0,4]*16") # s "distorsion" # legato 0.5 # gain guitarra)]
+
+-- EL CHOQUE: las guitarras y la melodia del punk sobre el pulso y el bajo del tecno
+let choque = sin ["bombo", "caja", "charles", "bajogm"] punk ++ solo ["bombo", "palmas", "bajo", "ruido"] tecno
+    ruptura = sin ["bombo"] intro ++ [("caja", s "~ ~ ~ sn:3" # room 0.9 # size 0.9 # gain 0.8)]
+    final = choque ++ alto (solo ["melodia"] punk)
+
+-- EL SET: la partitura entera. En directo se cambia esta lista y se vuelve a mandar
+p "set" $ stack [
+  en 0 8 intro,
+  en 8 24 tecno,
+  en 24 40 punk,
+  en 40 48 (subida punk),
+  en 48 64 choque,
+  en 64 72 ruptura,
+  en 72 80 (subida choque),
+  en 80 96 final]
+
+resetCycles
