@@ -25,7 +25,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     `.data/`.
   - `nix run .#tocar -- tidal/x.tidal` manda la canción entera al Tidal del panel, sentencia a
     sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`.
-  - `nix run .#rec -- fichero.wav` graba el monitor de la salida con pw-record (Ctrl+C para parar).
+  - `nix run .#rec -- fichero.wav` graba la salida del estudio (los puertos del limitador del rack, o los de SuperDirt
+    sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar).
   - `nix run .#check`: cada `.tidal` del repo evalúa en ghci **sin sonar** (Tidal sin destinos:
     no manda nada a SuperDirt). Dice la canción y la línea del primer error. Son los tests de las
     canciones, y van también en `nix flake check`.
@@ -125,8 +126,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 - **¡`pw-record --target "<sink>.monitor"` puede grabar el MICRO!** En el Mac con Asahi, ese
   nombre no casa con ningún nodo y pw-record se engancha a la vez al monitor (solo el canal
   izquierdo) y al micro de la casa: la grabación sale mono y con la habitación dentro. Pasó y
-  se publicó (20-dic). Graba con `pw-record --target "$(pactl get-default-sink)" -P
-  stream.capture.sink=true`, comprueba con `pw-link -l` que no entra ninguna fuente de captura,
+  se publicó (20-dic). Tampoco vale `pw-record --target "$(pactl get-default-sink)" -P
+  stream.capture.sink=true`: graba TODO lo que suene en el ordenador. Graba siempre con `nix run .#rec`
   y mira antes de publicar que los dos canales tienen música (L y R por separado con
   `volumedetect`; R a -91 dB = algo va mal).
 - **Grabar del monitor de los altavoces de un Mac con Asahi** (`audio_effect.j316-convolver.monitor`)
@@ -155,6 +156,11 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   supersquare, superhoover, superchip, superstatic, entre otros. Bancos de muestras: los lista
   el registro de SuperDirt al arrancar (218), p. ej. `909`, `808bd`, `808oh`, `808cy`,
   `realclaps`, `hh`, `sd`, `cp`.
+
+## Componer bajo demanda
+
+El método entero (fases, puertas y qué es una canción «cerrada») está en la skill
+`.claude/skills/componer/SKILL.md`.
 
 ## Canciones
 

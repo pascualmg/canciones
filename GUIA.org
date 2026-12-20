@@ -124,3 +124,6 @@ Cada canción grande debería tener su clase: es como Pascual aprende y la hace 
 - *20-dic*: «Opus de neón» (borrador 2: arpegio que evoluciona, bombeo, dos melodías, la menor
   armónica). Veredicto: la canción gusta, los sonidos son simplones. En obra: el rack con Surge
   XT.
+- *20-dic*: el rack de Surge XT suena y =.#rec= graba solo la salida del estudio (fuera el truco del
+  monitor, que se tragó el micro). El método queda escrito como skill (=.claude/skills/componer/=), con
+  lo que hace falta para dar una canción por «cerrada».

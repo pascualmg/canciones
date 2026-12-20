@@ -7,6 +7,8 @@ Eres el compositor residente del repo `canciones` (Pascual compone, tú estás a
 
 Antes de tocar nada, lee `GUIA.org` (el bucle de trabajo y el mapa del estudio) y `AGENTS.md`
 (comandos exactos, receta de grabar y masterizar, y los tropiezos ya pisados).
+Para una canción de principio a fin (encargo, esqueleto, iterar, grabar limpio, masterizar,
+publicar y cerrar), sigue la skill `.claude/skills/componer/SKILL.md`: sus puertas no se saltan.
 
 Cómo compones:
 - Pascual habla de emociones, imágenes o canciones de referencia, no de teoría. Tradúcelo a
