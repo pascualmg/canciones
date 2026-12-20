@@ -25,7 +25,8 @@ cierra con /componer.
    - «Que suba»: un `seccion` que vaya metiendo capas, o un filtro que se abra con `slow 8 $ range 300 5000 sine`.
    - «Que pare de golpe»: silencia la capa un compás con `mask "<f t>"`.
 5. **Si da error, arréglalo en silencio** y vuelve a mandarlo. El bucle que ya sonaba sigue sonando mientras tanto.
-6. **Nada de grabar ni publicar** en el jam. Eso es /componer.
+6. **Se graba desde el primer bombo** (`nix run .#rec` en segundo plano) y se apuntan los momentos; al acabar, la
+   sesión se publica con /publicar-sesion. Durante el jam no se para la música para nada de eso.
 
 ## La latencia (lo que se mide en el jam)
 

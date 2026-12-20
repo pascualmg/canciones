@@ -117,7 +117,7 @@ Vuelve a comprobar L y R sobre el `.ogg`. Los WAV y OGG no van a git.
   - El id viejo **no se borra**: se le pasa a Ambrosio o a Pascual. Borrar del almacén es permanente y lo decide
     Pascual.
 - El repo: la fila del README (estado), la línea de la bitácora de `GUIA.org` y un commit.
-- Aviso a Pascual por Telegram (con Ambrosio): el enlace al post y una nota de voz corta.
+- El post es el aviso (ver /publicar-sesion); por Telegram, solo si Pascual lo pide.
 
 Repasa entonces las siete cosas de «cerrada» y dilo en una línea por punto.
 
@@ -126,8 +126,9 @@ Repasa entonces las siete cosas de «cerrada» y dilo en una línea por punto.
 Si Pascual pide una canción y se va («hazme una de X y me la pasas»):
 
 - Fases 0-2 con tu criterio. En la fase 3, una sola propuesta bien hecha en lugar de cinco a medias.
-- Graba y masteriza (fases 4-5), pero **no publiques**: mándale el `.ogg` por Telegram con dos frases de qué has
-  hecho, y espera a su «me gusta» (punto 3) antes de la fase 6.
+- Graba, masteriza y **publica el post** con /publicar-sesion: así es como Pascual lo escucha, no por Telegram. Sin
+  su «me gusta», la canción no cuenta como «cerrada» (punto 3) aunque esté publicada: el post lo dice («versión
+  para escuchar») y se actualiza cuando él opine.
 - Lo que no pueda verificarse (por ejemplo, macuto sin red), dilo; no lo des por hecho.
 
 ## Límites
