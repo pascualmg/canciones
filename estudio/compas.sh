@@ -30,7 +30,7 @@ ahora() {
 
 linea() {
   local cancion=${1:-} cab a c cps
-  [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion")
+  [ -z "$cancion" ] && [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion")
   cab=""; [ -n "$cancion" ] && [ -f "$cancion" ] && cab=$(awk -f "$ESTUDIO_CABECERA" "$cancion")
   if ! a=$(ahora); then
     echo "compás: parado${cancion:+ ($(basename "$cancion"))}"; return 0

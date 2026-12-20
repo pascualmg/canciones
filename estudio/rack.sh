@@ -200,6 +200,14 @@ CONF
           printf '%s\n' "${destinos[@]}" | grep -qxF "$b" || conjack jack_disconnect "$a" "$b" >/dev/null 2>&1
         done <<< "$conectados"
       done < <(grep -v '^\s*\(#\|$\)' "$cables" | awk -F' -> ' '{ print $1 }' | awk '!visto[$0]++')
+      # Las entradas de SuperDirt, siempre desenchufadas (salvo un cable de la tabla): con PipeWire, el gestor de sesión
+      # le enchufa el monitor de los altavoces, y el audio del escritorio (avisos, una llamada) entraría en SuperDirt y
+      # de ahí a una grabación o al directo.
+      while IFS=$'\t' read -r a b; do
+        case "$b" in SuperCollider:in_*) ;; *) continue ;; esac
+        grep -v '^\s*\(#\|$\)' "$cables" | grep -qxF "$a -> $b" && continue
+        conjack jack_disconnect "$a" "$b" >/dev/null 2>&1 && echo "rack: desenchufo una entrada de SuperDirt: $a -> $b"
+      done <<< "$conectados"
       # Una capa recién conectada: su patch de arranque (Program Change N por su puerto, desde SuperDirt).
       for o in "${nuevos[@]}"; do
         case "$o" in

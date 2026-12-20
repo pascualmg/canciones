@@ -152,6 +152,15 @@ if jack_lsp -c gm: 2>/dev/null | grep -q "^ .*:playback_"; then
   echo "test: FluidSynth (gm) va directo a los altavoces:"; jack_lsp -c gm:; exit 1
 fi
 echo "test: FluidSynth (las capas gm) entra en la mezcla, no va directo a los altavoces"
+# Nada entra en SuperDirt por sus entradas: con PipeWire, el gestor de sesión le enchufa el monitor de los altavoces
+# (el audio del escritorio: avisos, una llamada) y acabaría en una grabación o en el directo. Se le enchufa la
+# entrada de la tarjeta de mentira, a propósito, y cables tiene que quitarlo.
+for n in 1 2; do jack_connect "system:capture_$n" "SuperCollider:in_$n" >/dev/null 2>&1; done
+for _ in $(seq 10); do jack_lsp -c SuperCollider:in_ 2>/dev/null | grep -q "^ " || break; sleep 0.5; done
+if jack_lsp -c SuperCollider:in_ 2>/dev/null | grep -q "^ "; then
+  echo "test: a SuperDirt le entra audio por sus entradas:"; jack_lsp -c SuperCollider:in_; exit 1
+fi
+echo "test: nada entra en SuperDirt por sus entradas (ni el micro ni el audio del escritorio): cables lo desenchufa"
 # Cada capa gm, por su canal (0, 1, 2… sin el 9): la traza de FluidSynth dice el canal de cada nota que le llega.
 i=0
 while read -r capa; do
