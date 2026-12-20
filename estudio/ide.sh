@@ -135,7 +135,8 @@ comprueba_layout() {
     timeout 15 script -qec "$(printf '%q ' env ZELLIJ_CONFIG_DIR="$datos/zellij/config" \
       XDG_CACHE_HOME="$datos/zellij/cache" XDG_DATA_HOME="$datos/zellij/datos" \
       zellij -n "$kdlf" -s "$sesion")" /dev/null > "$salida" 2>&1 &
-    for _ in $(seq 50); do
+    for i in $(seq 50); do
+      [ "$i" -gt 0 ] || break
       zj -s "$sesion" action dump-layout > "$datos/comprobar.dump" 2>/dev/null && break
       grep -q "Failed to parse" "$salida" 2>/dev/null && break
       sleep 0.2
@@ -147,11 +148,13 @@ comprueba_layout() {
     sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$salida" | tr -cd '[:print:]\n' | grep -v '^\s*$' | head -12
     return 1
   fi
-  n=$(grep -c 'command="' "$datos/comprobar.dump" 2>/dev/null)
+  # Cada pane lanza «ide pane NOMBRE» con un nombre que existe (si no, el pane volvería a abrir el estudio entero).
+  n=$(grep -cE '^ *args "pane" "(agente|editor|panel|cava)"' "$datos/comprobar.dump" 2>/dev/null)
   if [ "${n:-0}" -ge 4 ]; then
     echo "ide: layout válido: zellij lo arranca con $n panes (agente, editor, panel y cava)"
   else
-    echo "ide: zellij no ha arrancado el layout (panes: ${n:-0}):"
+    echo "ide: el layout no tiene sus 4 panes «ide pane NOMBRE» (tiene ${n:-0}):"
+    grep -E 'command=|args' "$datos/comprobar.dump" 2>/dev/null | head -12
     sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$salida" | tr -cd '[:print:]\n' | grep -v '^\s*$' | head -12
     return 1
   fi

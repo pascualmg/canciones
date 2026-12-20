@@ -9,20 +9,20 @@ layout {
         }
         pane split_direction="vertical" {
             pane name="agente" size="50%" focus=true command="@PANE@" {
-                args "agente" "@AGENTE@"
+                args "pane" "agente" "@AGENTE@"
                 @SUSPENDIDO@
             }
             pane size="50%" split_direction="horizontal" {
                 pane name="editor" size="50%" command="@PANE@" {
-                    args "editor" "@CANCION@"
+                    args "pane" "editor" "@CANCION@"
                     @SUSPENDIDO@
                 }
                 pane name="panel" size="25%" command="@PANE@" {
-                    args "panel"
+                    args "pane" "panel"
                     @SUSPENDIDO@
                 }
                 pane name="cava" size="25%" command="@PANE@" {
-                    args "cava"
+                    args "pane" "cava"
                     @SUSPENDIDO@
                 }
             }
