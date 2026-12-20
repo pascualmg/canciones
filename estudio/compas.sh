@@ -5,13 +5,14 @@
 #   ahora              el ciclo que suena ahora («ciclo cps último», el ciclo con decimales y el último apuntado) o
 #                      nada si no suena (sin fichero o sin compás nuevo en más de dos compases)
 #   linea [CANCIÓN]    una línea: compás (desde 0, como las cabeceras), tempo y sección (y cuánto falta para la
-#                      siguiente); la canción, la última que se ha tocado (.data/cancion, la escribe .#tocar) o la
-#                      que se le diga
+#                      siguiente); la canción, la última que se ha tocado («cancion» en la carpeta de datos del
+#                      plato, la escribe .#tocar) o la que se le diga
 #   pane [CANCIÓN]     la línea, cada medio segundo (el pane del compás de nix run .#ide)
 set -uo pipefail
 : "${ESTUDIO_CABECERA:?se lanza con nix run .#ide o .#grabar}"
 raiz=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-fichero="${ESTUDIO_COMPAS:-$raiz/.data/compas}"
+datos="${ESTUDIO_DATA:-$raiz/.data}"
+fichero="${ESTUDIO_COMPAS:-$datos/compas}"
 
 ahora() {
   [ -s "$fichero" ] || return 1
@@ -30,7 +31,7 @@ ahora() {
 
 linea() {
   local cancion=${1:-} cab a c cps
-  [ -z "$cancion" ] && [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion")
+  [ -z "$cancion" ] && [ -f "$datos/cancion" ] && cancion=$(cat "$datos/cancion")
   cab=""; [ -n "$cancion" ] && [ -f "$cancion" ] && cab=$(awk -f "$ESTUDIO_CABECERA" "$cancion")
   if ! a=$(ahora); then
     echo "compás: parado${cancion:+ ($(basename "$cancion"))}"; return 0

@@ -13,6 +13,8 @@
 #                capa gm tiene su programa en el banco GM y que cada cable apunta a un plugin del rack; dice las capas,
 #                sus patches y los instrumentos del banco GM. Sale con 1 si algo falta
 #
+# Con ESTUDIO_PLATO=b (estudio/plato.sh), otro estudio al lado del primero: su Carla, su FluidSynth y sus cables, con
+# sus nombres de JACK («-b» detrás) y el MIDI del SuperDirt de su plato (por el PID de su sclang), sin tocar los del otro.
 # ESTUDIO_AUDIO: pw-jack (por defecto, el JACK de PipeWire) o jack (el que diga el entorno; lo usa test.sh).
 # Nix pone ESTUDIO_SURGE_PATCHES (los patches de fábrica), ESTUDIO_SOUNDFONT_GM (el banco GM), ESTUDIO_RACK (rack/ de
 # la semilla), ESTUDIO_INSTRUMENTOS (instrumentos de la semilla) y LV2_PATH.
@@ -21,7 +23,11 @@ set -uo pipefail
 : "${ESTUDIO_INSTRUMENTOS:?se lanza con nix run .#dev}"
 
 orden="${1:-}"
-estado="${ESTUDIO_ESTADO_RACK:-$PWD/.data/rack}"
+estado="${ESTUDIO_ESTADO_RACK:-${ESTUDIO_DATA:-$PWD/.data}/rack}"
+# El plato (estudio/plato.sh): con dos estudios a la vez, los clientes de JACK de cada uno llevan su sufijo (el plato b,
+# «-b»: bajo-b, gm-b, limitador-b, SuperCollider-b); el plato a, sin sufijo.
+sufijo="${ESTUDIO_SUFIJO:-}"
+sc_jack="${ESTUDIO_SC_JACK:-SuperCollider}"
 instrumentos=instrumentos; [ -f "$instrumentos" ] || instrumentos="$ESTUDIO_INSTRUMENTOS"
 proyecto=rack.carxp; [ -f "$proyecto" ] || proyecto="$ESTUDIO_RACK/rack.carxp"
 cables=cables; [ -f "$cables" ] || cables="$ESTUDIO_RACK/cables"
@@ -132,8 +138,17 @@ UDPEnabled=true
 UDPNumber=${ESTUDIO_PUERTO_RACK:-22752}
 UDPRandom=false
 CONF
+    # Otro plato: una copia del proyecto con su sufijo en cada plugin (cada plugin es un cliente de JACK con su nombre).
+    if [ -n "$sufijo" ]; then
+      mkdir -p "$estado"
+      sed "s|<Name>\([^<]*\)</Name>|<Name>\1$sufijo</Name>|" "$proyecto" > "$estado/rack.carxp"
+      proyecto="$estado/rack.carxp"
+    fi
     echo "rack: Carla con $proyecto ($(grep -c '<Plugin>' "$proyecto") plugins; nix run .#rack para verlo)"
     export HOME="$casa" XDG_CONFIG_HOME="$casa/.config" XDG_DATA_HOME="$casa/.local/share" QT_QPA_PLATFORM=offscreen
+    # El cliente de JACK de Carla, también con el sufijo: si «Carla» ya está (el del otro plato), JACK le da «Carla-01» y
+    # Carla pone entonces «Carla.01/» delante del nombre de cada plugin, y los cables no los encuentran.
+    export CARLA_CLIENT_NAME="Carla$sufijo"
     proyecto="$(cd "$(dirname "$proyecto")" && pwd)/$(basename "$proyecto")"
     conjack carla --no-gui "$proyecto"
     ;;
@@ -145,20 +160,56 @@ CONF
     gms | awk -F'\t' '{ print "prog " $3 " " $2 }' > "$estado/gm.cfg"
     rm -f "$estado/gm.in"; mkfifo "$estado/gm.in"
     echo "rack: General MIDI (FluidSynth, FluidR3_GM): $(gms | awk -F'\t' '{ printf "%s%s (programa %s)", (NR > 1 ? ", " : ""), $1, $2 }')"
-    conjack fluidsynth -a jack -m jack -o audio.jack.id=gm -o midi.jack.id=gm -o audio.jack.autoconnect=0 \
+    conjack fluidsynth -a jack -m jack -o "audio.jack.id=gm$sufijo" -o "midi.jack.id=gm$sufijo" -o audio.jack.autoconnect=0 \
       -R 0 -C 0 -g "${ESTUDIO_GM_GANANCIA:-1.0}" ${ESTUDIO_GM_TRAZA:+-v} -f "$estado/gm.cfg" "$ESTUDIO_SOUNDFONT_GM" 0<>"$estado/gm.in"
     ;;
 
   cables)
     # Un nombre de la tabla, al puerto de JACK de verdad.
     puertos() { conjack jack_lsp 2>/dev/null; }
+    # Los clientes de la tabla que son de este plato (el rack, FluidSynth y SuperDirt): con el sufijo del plato.
+    propios=$( { grep -o '<Name>[^<]*</Name>' "$proyecto" | sed 's/<[^>]*>//g'; echo gm; } )
+    nombre() {
+      local c=${1%%:*}
+      if [ "$c" = SuperCollider ]; then echo "$sc_jack:${1#*:}"
+      elif grep -qxF "$c" <<< "$propios"; then echo "$c$sufijo:${1#*:}"
+      else echo "$1"; fi
+    }
+    # El cliente MIDI de ALSA del SuperDirt de este plato: se llama siempre «SuperCollider» (con dos estudios, hay
+    # dos), así que se busca por el PID de su sclang (lo apunta superdirt.sh).
+    pidf="${ESTUDIO_ESTADO:-${ESTUDIO_DATA:-$PWD/.data}/supercollider}/sclang.pid"
+    cliente_alsa() {
+      local pid
+      pid=$(cat "$pidf" 2>/dev/null) && [ -n "$pid" ] || return 1
+      aconnect -l 2>/dev/null | sed -n "s/^client \([0-9]*\): 'SuperCollider' \[.*pid=${pid}[],].*/\1/p" | head -1
+    }
+    # Su puerto outN en JACK. Con un JACK de verdad y a2jmidid: «a2j:SuperCollider [CLIENTE] (capture): outN». Con
+    # PipeWire, el puente de MIDI lo llama «…:SuperCollider:outN (capture)» y, si ya hay otro igual (el del otro plato),
+    # con «-SERIE» detrás (la object.serial del puerto): se busca en pw-dump el puerto de ALSA de ese cliente.
+    declare -A midi_cache=()
+    midi_de() {
+      local n=$1 cid p s nombre_pw
+      [ -n "${midi_cache[$n]:-}" ] && grep -qxF "${midi_cache[$n]}" <<< "$todos" && { echo "${midi_cache[$n]}"; return; }
+      cid=$(cliente_alsa) && [ -n "$cid" ] || return 0
+      p=$(grep -E "\[$cid\] \(capture\): out$n$" <<< "$todos" | head -1)
+      if [ -z "$p" ] && [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
+        while IFS=$'\t' read -r nombre_pw s; do
+          case "$nombre_pw" in *":out$n (capture)") ;; *) continue ;; esac
+          p=$(grep -F -e ":$nombre_pw-$s" <<< "$todos" | grep -m1 -E -- "-$s$")
+          [ -n "$p" ] || p=$(awk -v s=":$nombre_pw" 'substr($0, length($0) - length(s) + 1) == s { print; exit }' <<< "$todos")
+        done < <(pw-dump 2>/dev/null | jq -r --arg c "alsa:seq:default:client_$cid:capture_" '.[]
+          | select(.type == "PipeWire:Interface:Port") | .info.props
+          | select((."object.path" // "") | startswith($c)) | "\(."port.name")\t\(."object.serial")"')
+      fi
+      [ -z "$p" ] || midi_cache[$n]=$p
+      echo "$p"
+    }
     resuelve() {
       case "$1" in
         midi:gm) resuelve "midi:out$capasN" ;;
-        midi:out*)
-          grep -E "SuperCollider.*(\(capture\).*: out${1#midi:out}$|:out${1#midi:out} \(capture\)$)" <<< "$todos" | head -1 ;;
+        midi:out*) midi_de "${1#midi:out}" ;;
         salida:*) sed -n "${1#salida:}p" <<< "$salidas" ;;
-        *) grep -xF "$1" <<< "$todos" ;;
+        *) grep -xF "$(nombre "$1")" <<< "$todos" ;;
       esac
     }
     capasN=$(capas | wc -l)
@@ -204,7 +255,7 @@ CONF
       # le enchufa el monitor de los altavoces, y el audio del escritorio (avisos, una llamada) entraría en SuperDirt y
       # de ahí a una grabación o al directo.
       while IFS=$'\t' read -r a b; do
-        case "$b" in SuperCollider:in_*) ;; *) continue ;; esac
+        case "$b" in "$sc_jack":in_*) ;; *) continue ;; esac
         grep -v '^\s*\(#\|$\)' "$cables" | grep -qxF "$a -> $b" && continue
         conjack jack_disconnect "$a" "$b" >/dev/null 2>&1 && echo "rack: desenchufo una entrada de SuperDirt: $a -> $b"
       done <<< "$conectados"

@@ -23,12 +23,14 @@ if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
 else
   puertos=$(jack_lsp 2>/dev/null || true)
 fi
+# Los del plato (estudio/plato.sh): con ESTUDIO_PLATO=b, limitador-b y SuperCollider-b.
+lim="limitador${ESTUDIO_SUFIJO:-}" sc="${ESTUDIO_SC_JACK:-SuperCollider}"
 if [ -n "${ESTUDIO_REC_PUERTOS:-}" ]; then
   izq=${ESTUDIO_REC_PUERTOS%%,*} der=${ESTUDIO_REC_PUERTOS##*,}
-elif grep -qxF "limitador:Output L" <<< "$puertos"; then
-  izq="limitador:Output L" der="limitador:Output R"
-elif grep -qxF "SuperCollider:out_1" <<< "$puertos"; then
-  izq="SuperCollider:out_1" der="SuperCollider:out_2"
+elif grep -qxF "$lim:Output L" <<< "$puertos"; then
+  izq="$lim:Output L" der="$lim:Output R"
+elif grep -qxF "$sc:out_1" <<< "$puertos"; then
+  izq="$sc:out_1" der="$sc:out_2"
 else
   echo "rec: no hay estudio que grabar (ni el rack ni SuperDirt en JACK): nix run .#dev" >&2
   exit 1

@@ -65,6 +65,10 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     de los editores, los guiones). El flake solo depende de nixpkgs.
   - SuperDirt solo se levanta con `nix run .#dev` (el sistema ya no trae `superdirt-start` ni
     `superdirt-rec`). Ojo si alguien tiene otro SuperDirt suelto: los dos quieren el puerto 57120.
+    Para dos estudios a la vez, `ESTUDIO_PLATO=b` delante de cualquier `nix run .#…`: el segundo va
+    con sus puertos (+100), `.data/plato-b/` y `-b` en sus nombres de JACK (`limitador-b`). Con
+    `ESTUDIO_LINK=1`, Tidal comparte el tempo por Ableton Link (detalles en `estudio/plato.sh` y
+    `estudio/boot-tidal.ghci`).
 - **El editor del repo**: `nix run .#editor [-- tidal/x.tidal]` es Spacemacs de verdad, fijado en
   el flake, con la configuración del repo (`estudio/spacemacs.d/`: sus capas, la portada con las
   canciones y una capa `estudio` propia) y todos sus paquetes desde Nix: no baja nada, no lee ni

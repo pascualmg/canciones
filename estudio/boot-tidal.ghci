@@ -1,0 +1,15 @@
+-- El Tidal del estudio (en lugar del «tidalInst <- mkTidal» del BootTidal.hs oficial): los puertos del plato
+-- (estudio/plato.sh) y Ableton Link, del entorno. Sin ellos, los de siempre: SuperDirt en 57120, scsynth en 57110, los
+-- controles en 6010 y Link apagado.
+--   ESTUDIO_PUERTO, ESTUDIO_PUERTO_SCSYNTH, ESTUDIO_PUERTO_TIDAL   los del plato
+--   ESTUDIO_LINK=1     Tidal sigue el tempo de la sesión de Link de la red (otro estudio, Ableton, un móvil)
+--   ESTUDIO_LINK_QUANTUM   los pulsos de una frase de Link (4 si no se dice)
+import qualified System.Environment as EstudioEntorno
+estudioNumero nombre porDefecto = maybe porDefecto read <$> EstudioEntorno.lookupEnv nombre
+estudioPuerto <- estudioNumero "ESTUDIO_PUERTO" 57120 :: IO Int
+estudioPuertoScsynth <- estudioNumero "ESTUDIO_PUERTO_SCSYNTH" 57110 :: IO Int
+estudioPuertoTidal <- estudioNumero "ESTUDIO_PUERTO_TIDAL" 6010 :: IO Int
+estudioQuantum <- estudioNumero "ESTUDIO_LINK_QUANTUM" 4 :: IO Double
+estudioLink <- (== Just "1") <$> EstudioEntorno.lookupEnv "ESTUDIO_LINK"
+tidalInst <- mkTidalWith [(superdirtTarget {oLatency = 0.05, oAddress = "127.0.0.1", oPort = estudioPuerto, oBusPort = Just estudioPuertoScsynth}, [superdirtShape])] (defaultConfig {cCtrlPort = estudioPuertoTidal, cEnableLink = estudioLink, cQuantum = realToFrac estudioQuantum})
+putStrLn ("estudio: Tidal manda a SuperDirt en " ++ show estudioPuerto ++ ", controles en " ++ show estudioPuertoTidal ++ (if estudioLink then ", con Link (quantum " ++ show estudioQuantum ++ ")" else ", sin Link"))

@@ -5,7 +5,7 @@
 set -euo pipefail
 : "${ESTUDIO_TROCEAR:?se lanza con nix run .#tocar}"
 raiz=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-entrada="${ESTUDIO_TIDAL_IN:-$raiz/.data/tidal.in}"
+entrada="${ESTUDIO_TIDAL_IN:-${ESTUDIO_DATA:-$raiz/.data}/tidal.in}"
 [ $# -eq 1 ] || { echo "uso: nix run .#tocar -- CANCIÓN.tidal | --parar" >&2; exit 2; }
 [ -e "$entrada" ] || { echo "tocar: no hay $entrada: levanta antes el estudio con nix run .#dev" >&2; exit 3; }
 if [ "$1" = --parar ]; then

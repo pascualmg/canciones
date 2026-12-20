@@ -3,6 +3,7 @@
 // del store de abajo; lo demás llega por el entorno:
 //   ESTUDIO_PUERTO           el puerto de SuperDirt, el que usa Tidal (57120 si no se dice)
 //   ESTUDIO_PUERTO_SCSYNTH   el de scsynth (57110 si no se dice)
+//   ESTUDIO_SC_JACK          el nombre del cliente de JACK (SuperCollider si no se dice; el plato b, SuperCollider-b)
 //   ESTUDIO_MUESTRAS         la carpeta de muestras del proyecto: <carpeta>/<nombre>/*.wav (samples/ del proyecto)
 //   ESTUDIO_COMPROBAR        si existe: toca una nota de superpiano (MdaPiano, de sc3-plugins), dice
 //                            «estudio: comprobado» y sale. Es nix run .#test.
@@ -23,6 +24,8 @@ s = Server.default;
 // Los UGens de sc3-plugins (MdaPiano, SwitchDelay…): scsynth no los encuentra solo, aunque el envoltorio exporte
 // SC_PLUGIN_DIR. Sin esto: «UGen 'MdaPiano' not installed» y superpiano no suena.
 s.options.ugenPluginsPath = ["@plugins@"];
+// Su nombre en JACK: con dos estudios a la vez, cada uno el suyo (los cables del rack lo buscan por él).
+"ESTUDIO_SC_JACK".getenv !? { |n| s.options.device = n };
 s.options.numBuffers = 1024 * 256;
 s.options.memSize = 8192 * 32;
 s.options.maxNodes = 1024 * 32;

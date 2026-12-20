@@ -64,9 +64,13 @@
         };
 
         ghcTidal = pkgs.haskellPackages.ghcWithPackages (p: [ p.tidal ]);
-        # El BootTidal.hs oficial del paquete (su ruta lleva la plataforma dentro: se copia a un sitio fijo).
+        # El BootTidal.hs oficial del paquete (su ruta lleva la plataforma dentro: se copia a un sitio fijo), con el
+        # Tidal del estudio (estudio/boot-tidal.ghci: los puertos del plato y Link) en lugar de su «mkTidal».
         bootTidal = pkgs.runCommand "BootTidal.hs" { } ''
-          cp "$(find ${pkgs.haskellPackages.tidal.data} -name BootTidal.hs | head -1)" "$out"
+          oficial="$(find ${pkgs.haskellPackages.tidal.data} -name BootTidal.hs | head -1)"
+          grep -qx "tidalInst <- mkTidal" "$oficial" || { echo "BootTidal.hs ya no crea el Tidal con mkTidal"; exit 1; }
+          awk -v f=${./estudio/boot-tidal.ghci} '$0 == "tidalInst <- mkTidal" { while ((getline l < f) > 0) print l; next } { print }' \
+            "$oficial" > "$out"
         '';
 
         # El editor sencillo (editor-simple, el de repuesto): Emacs con el aire de Doom, montado con Nix. which-key
@@ -167,10 +171,11 @@
         '';
 
         # Un guion de estudio/ con su PATH y sus variables, lanzado con bash (nunca su shebang: en el sandbox no
-        # hay /usr/bin/env).
+        # hay /usr/bin/env). Antes, el plato (estudio/plato.sh): sus puertos, su carpeta de datos y sus nombres de JACK.
         guion = nombre: fichero: entradas: variables: pkgs.writeShellScriptBin nombre ''
           export PATH=${lib.makeBinPath (entradas ++ [ pkgs.coreutils pkgs.git ])}:$PATH
           ${lib.concatStrings (lib.mapAttrsToList (k: v: "export ${k}=${lib.escapeShellArg v}\n") variables)}
+          source ${./estudio/plato.sh}
           exec ${pkgs.bash}/bin/bash ${fichero} "$@"
         '';
 
@@ -187,7 +192,7 @@
         plugins = [ pkgs.surge-xt pkgs.lsp-plugins dragonfly ];
         rack = guion "rack" ./estudio/rack.sh
           [ pkgs.carla pkgs.pipewire.jack pkgs.jack-example-tools pkgs.liblo pkgs.pulseaudio pkgs.jq pkgs.gawk pkgs.lilv
-            pkgs.gnugrep pkgs.gnused pkgs.fluidsynth ]
+            pkgs.gnugrep pkgs.gnused pkgs.fluidsynth pkgs.alsa-utils pkgs.pipewire ]
           {
             ESTUDIO_SURGE_PATCHES = "${pkgs.surge-xt}/share/surge-xt/patches_factory";
             # El banco General MIDI de las capas «gm» (FluidR3_GM, MIT).
@@ -206,6 +211,9 @@
             pkgs.sox pkgs.gawk pkgs.gnugrep pkgs.util-linux ]
           {
             ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
+            # Tidal, para la prueba de Link (dos Tidal que comparten el tempo).
+            ESTUDIO_GHCI = "${ghcTidal}/bin/ghci";
+            ESTUDIO_BOOT = "${bootTidal}";
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
           };
         tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
@@ -249,7 +257,7 @@
               availability.restart = "on_failure";
             };
             tidal = {
-              command = "touch .data/tidal.in && ${pkgs.coreutils}/bin/tail -n0 -F .data/tidal.in"
+              command = "touch \"$ESTUDIO_DATA/tidal.in\" && ${pkgs.coreutils}/bin/tail -n0 -F \"$ESTUDIO_DATA/tidal.in\""
                 + " | ${ghcTidal}/bin/ghci -ignore-dot-ghci -ghci-script ${bootTidal}";
               depends_on.superdirt.condition = "process_started";
               availability.restart = "on_failure";
@@ -271,15 +279,20 @@
           };
         });
 
-        # nix run .#dev: el panel del estudio, en la raíz del proyecto.
+        # nix run .#dev: el panel del estudio, en la raíz del proyecto. Con ESTUDIO_PLATO=b, el segundo estudio (sus
+        # puertos, su carpeta y sus nombres de JACK: estudio/plato.sh), al lado del primero sin pisarlo.
         estudioDev = pkgs.writeShellScriptBin "dev" ''
-          mkdir -p .data
-          echo "dev: el estudio en un panel: superdirt (SuperDirt, puerto ''${ESTUDIO_PUERTO:-57120}), tidal (lee .data/tidal.in: nix run .#tocar)," >&2
+          export PATH=${lib.makeBinPath [ pkgs.git pkgs.coreutils ]}:$PATH
+          source ${./estudio/plato.sh}
+          mkdir -p "$ESTUDIO_DATA"
+          d=''${ESTUDIO_DATA#"$PWD"/}
+          echo "dev: el estudio en un panel (plato $ESTUDIO_PLATO, datos en $d): superdirt (SuperDirt, puerto $ESTUDIO_PUERTO;" >&2
+          echo "dev: scsynth en $ESTUDIO_PUERTO_SCSYNTH), tidal (lee $d/tidal.in: nix run .#tocar; controles en $ESTUDIO_PUERTO_TIDAL)," >&2
           echo "dev: carla (el rack: Surge XT, compresores, sala, EQ y limitador; verlo: nix run .#rack), gm (FluidSynth: las capas" >&2
           echo "dev: General MIDI de instrumentos, como las guitarras) y cables (JACK)" >&2
-          echo "dev: el registro del panel, en .data/process-compose.log; salir con Ctrl+C" >&2
+          echo "dev: el registro del panel, en $d/process-compose.log; salir con Ctrl+C" >&2
           exec ${pkgs.process-compose}/bin/process-compose up -f ${panel} \
-            -U -u .data/process-compose.sock -L .data/process-compose.log "$@"
+            -U -u "$ESTUDIO_DATA/process-compose.sock" -L "$ESTUDIO_DATA/process-compose.log" "$@"
         '';
 
         # Las herramientas del estudio. De terminal: también en el PATH de los panes de nix run .#ide. Gráficas:
@@ -298,6 +311,7 @@
           export ESTUDIO_RACK_BIN=${rack}/bin/rack ESTUDIO_IDE_KDL=${./estudio/ide.kdl}
           export ESTUDIO_COMPAS_BIN=${compas}/bin/compas
           export ESTUDIO_ZELLIJ_CONF=${./estudio/zellij.kdl} ESTUDIO_CAVA_CONF=${./estudio/cava.conf}
+          source ${./estudio/plato.sh}
           exec ${pkgs.bash}/bin/bash ${./estudio/ide.sh} "$@"
         '';
 
@@ -305,6 +319,7 @@
           export PATH=${lib.makeBinPath [ ghcTidal pkgs.git ]}:$PATH
           export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
           cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 2
+          source ${./estudio/plato.sh}
           # El init.el del árbol de trabajo (se cambia sin reconstruir); si no está, el del flake.
           init=estudio/init.el
           [ -f "$init" ] || init=${./estudio/init.el}
@@ -321,11 +336,12 @@
           export PATH=${lib.makeBinPath [ ghcTidal pkgs.git pkgs.ripgrep pkgs.coreutils ]}:$PATH
           export ESTUDIO_GHCI=${ghcTidal}/bin/ghci ESTUDIO_BOOT=${bootTidal} FONTCONFIG_FILE=${fuentes}
           cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 2
+          source ${./estudio/plato.sh}
           dir=estudio
           [ -f "$dir/spacemacs.d/init.el" ] || dir=${./estudio}
           SPACEMACSDIR="$(cd "$dir/spacemacs.d" && pwd)/"
           export SPACEMACSDIR
-          datos="''${ESTUDIO_DATOS:-.data/spacemacs}"
+          datos="''${ESTUDIO_DATOS:-$ESTUDIO_DATA/spacemacs}"
           mkdir -p "$datos/emacs.d" || exit 2
           datos="$(cd "$datos" && pwd)"
           # Dos cargadores: Spacemacs se carga del store, con user-emacs-directory en .data.
@@ -438,6 +454,20 @@
             if ESTUDIO_DIRECTO_CALIDAD=4k $d --comprobar > /dev/null 2>&1; then echo "directo: acepta 4k"; exit 1; fi
             if $d --comprobar --ensayo --emitir > /dev/null 2>&1; then echo "directo: acepta --ensayo con --emitir"; exit 1; fi
             cat $TMPDIR/a $TMPDIR/b $TMPDIR/c > $out
+          '';
+          # Los platos (estudio/plato.sh): el a, el estudio de siempre; el b, +100 en cada puerto, su carpeta y «-b» en
+          # JACK; lo fijado a mano se respeta y lo heredado del otro plato se recalcula.
+          platos = pkgs.runCommand "platos" { nativeBuildInputs = [ pkgs.git ]; } ''
+            mkdir proyecto && cd proyecto
+            plato() { env -i PATH="$PATH" "$@" ${pkgs.bash}/bin/bash -c 'source ${./estudio/plato.sh}; echo "$ESTUDIO_PUERTO $ESTUDIO_PUERTO_SCSYNTH $ESTUDIO_PUERTO_TIDAL $ESTUDIO_PUERTO_RACK $ESTUDIO_SC_JACK ''${ESTUDIO_DATA#"$PWD"/}"'; }
+            espera() { if [ "$1" = "$2" ]; then echo "platos: $3: $1"; else echo "platos: $3: «$1», y tenía que ser «$2»"; exit 1; fi; }
+            espera "$(plato)" "57120 57110 6010 22752 SuperCollider .data" "el a, por defecto"
+            espera "$(plato ESTUDIO_PLATO=b)" "57220 57210 6110 22852 SuperCollider-b .data/plato-b" "el b"
+            espera "$(plato ESTUDIO_PLATO=b ESTUDIO_PUERTO=57140)" "57140 57210 6110 22852 SuperCollider-b .data/plato-b" "el b con su puerto a mano"
+            espera "$(plato ESTUDIO_PLATO=b ESTUDIO_PLATO_DE=a ESTUDIO_PUERTO=57120 ESTUDIO_DATA="$PWD/.data")" \
+              "57220 57210 6110 22852 SuperCollider-b .data/plato-b" "el b lanzado desde el a"
+            if plato ESTUDIO_PLATO=7 >/dev/null 2>&1; then echo "platos: acepta un plato que no es una letra"; exit 1; fi
+            touch $out
           '';
           # El rack tiene sus plugins, sus capas tienen su patch y los cables nombran plugins del rack (sin sonar).
           rack = pkgs.runCommand "rack" { } ''

@@ -18,7 +18,14 @@ jackd_pid=
 sclang_pid=
 limpia() {
   [ -z "$sclang_pid" ] || kill -- "-$sclang_pid" 2>/dev/null
-  [ -z "$jackd_pid" ] || kill "$jackd_pid" 2>/dev/null
+  if [ -n "$jackd_pid" ]; then
+    # Que el JACK de mentira salga del todo y sin dejar sus semáforos ni su enchufe en /dev/shm: si no, a las pocas pruebas jackd
+    # dice «Too many servers already active».
+    kill "$jackd_pid" 2>/dev/null
+    for _ in $(seq 50); do kill -0 "$jackd_pid" 2>/dev/null || break; sleep 0.1; done
+    kill -0 "$jackd_pid" 2>/dev/null && kill -9 "$jackd_pid" 2>/dev/null
+    rm -f "/dev/shm/jack_sem.$(id -u)_${JACK_DEFAULT_SERVER}_"* "/dev/shm/jack_${JACK_DEFAULT_SERVER}_$(id -u)_"*
+  fi
   rm -rf "$tmp"
 }
 trap limpia EXIT
@@ -45,6 +52,9 @@ if ! kill -0 "$jackd_pid" 2>/dev/null || grep -q "not implemented" "$tmp/jackd.l
 fi
 
 export ESTUDIO_AUDIO=jack ESTUDIO_COMPROBAR=1
+# La carpeta de datos, en el temporal: nada del estudio de la prueba cae en el .data de un estudio de verdad.
+export ESTUDIO_DATA="$tmp/a"
+mkdir -p "$ESTUDIO_DATA"
 export ESTUDIO_PUERTO="${ESTUDIO_PUERTO_PRUEBA:-57130}" ESTUDIO_PUERTO_SCSYNTH="${ESTUDIO_PUERTO_SCSYNTH_PRUEBA:-57190}"
 export ESTUDIO_ESTADO="$tmp/supercollider"
 # En su propio grupo (setsid): si hay que cortarlo, se va con su scsynth. Se corta al primer ERROR de sclang (si no,
@@ -107,6 +117,8 @@ limpia_rack() {
   for p in "$cables_pid" "$gm_pid" "$carla_pid" "$sclang_pid"; do kill -- "-$p" 2>/dev/null; done
   kill "$a2j_pid" 2>/dev/null
   sleep 1
+  # Carla (Python) a veces no sale con la primera señal si el JACK se va a la vez: a la segunda, sin preguntar.
+  for p in "$cables_pid" "$gm_pid" "$carla_pid" "$sclang_pid"; do kill -9 -- "-$p" 2>/dev/null; done
   limpia
 }
 trap limpia_rack EXIT
@@ -265,4 +277,115 @@ if cmp -s "$tmp/detras" "$tmp/sobra"; then
   echo "test: grabar no se come la entrada (lo que viene detrás en un «bash -s <<EOF» sigue ahí)"
 else
   echo "test: grabar se come la entrada: de «$(paste -sd'|' "$tmp/detras")» queda «$(paste -sd'|' "$tmp/sobra" 2>/dev/null)»"; exit 1
+fi
+
+# Dos platos a la vez: un segundo estudio (ESTUDIO_PLATO=b: sus puertos, su carpeta y «-b» en sus nombres de JACK)
+# en el mismo JACK y con el primero sonando. Cada uno suena por su limitador y solo por el suyo: ni su MIDI ni su audio
+# van al otro (los dos sclang se llaman «SuperCollider» en ALSA: el rack de cada plato coge el MIDI del suyo por su PID).
+mkdir -p "$tmp/b"
+# El entorno del plato b, como prefijo de cada orden (no una función: una función en segundo plano va en una subshell, y
+# su $! no sería el grupo de setsid que hay que cortar al acabar).
+plato_b=(env ESTUDIO_PLATO=b ESTUDIO_DATA="$tmp/b" ESTUDIO_PUERTO=$((ESTUDIO_PUERTO + 10))
+  ESTUDIO_PUERTO_SCSYNTH=$((ESTUDIO_PUERTO_SCSYNTH + 10)) ESTUDIO_PUERTO_RACK=$((ESTUDIO_PUERTO_RACK + 10))
+  ESTUDIO_ESTADO="$tmp/b/supercollider" ESTUDIO_ESTADO_RACK="$tmp/b/rack" ESTUDIO_COMPAS="$tmp/b/compas"
+  ESTUDIO_TIDAL_IN="$tmp/b/tidal.in")
+puerto_b=$((ESTUDIO_PUERTO + 10))
+"${plato_b[@]}" setsid superdirt-arranque >"$tmp/b/superdirt.log" 2>&1 &
+b_sclang=$!
+"${plato_b[@]}" setsid rack carla >"$tmp/b/carla.log" 2>&1 &
+b_carla=$!
+"${plato_b[@]}" setsid rack gm >"$tmp/b/gm.log" 2>&1 &
+b_gm=$!
+"${plato_b[@]}" setsid rack cables >"$tmp/b/cables.log" 2>&1 &
+b_cables=$!
+limpia_platos() {
+  for p in "$b_cables" "$b_gm" "$b_carla" "$b_sclang"; do kill -- "-$p" 2>/dev/null; done
+  sleep 1
+  for p in "$b_cables" "$b_gm" "$b_carla" "$b_sclang"; do kill -9 -- "-$p" 2>/dev/null; done
+  limpia_rack
+}
+trap limpia_platos EXIT
+limite=$((SECONDS + ${ESTUDIO_TIEMPO_PRUEBA:-300}))
+until grep -q "rack: cables listos" "$tmp/b/cables.log" 2>/dev/null; do
+  if [ "$SECONDS" -ge "$limite" ] || ! kill -0 "$b_carla" 2>/dev/null; then
+    echo "test: el plato b no llega a tener sus cables:"
+    tail -n 20 "$tmp/b/carla.log" "$tmp/b/gm.log" "$tmp/b/cables.log" "$tmp/b/superdirt.log"
+    exit 1
+  fi
+  sleep 1
+done
+sleep 2
+for c in SuperCollider-b gm-b limitador-b; do
+  jack_lsp | grep -q "^$c:" || { echo "test: el plato b no tiene su cliente $c en JACK"; jack_lsp | sed 's/:.*//' | sort -u; exit 1; }
+done
+echo "test: el plato b arranca al lado del a (SuperDirt en $puerto_b, SuperCollider-b, gm-b, el rack con «-b»)"
+# Una nota de la capa por el SuperDirt de un plato; se graban los dos limitadores a la vez: «pico del a<tab>pico del b».
+picos_de() {
+  local wav="$tmp/platos-$1-$2.wav" rec_pid a b
+  jack_rec -f "$wav" -d 2.5 limitador:"Output L" limitador:"Output R" limitador-b:"Output L" limitador-b:"Output R" \
+    </dev/null >/dev/null 2>&1 &
+  rec_pid=$!
+  sleep 0.3
+  oscsend 127.0.0.1 "$3" /dirt/play sssfsfsfsisf s "$1" cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+  wait "$rec_pid"
+  a=$(sox "$wav" -n remix 1,2 stat 2>&1 | awk '/Maximum amplitude/ { print $3 }')
+  b=$(sox "$wav" -n remix 3,4 stat 2>&1 | awk '/Maximum amplitude/ { print $3 }')
+  printf '%s\t%s\n' "${a:-0}" "${b:-0}"
+}
+for plato in b a; do
+  if [ "$plato" = a ]; then p=$ESTUDIO_PUERTO; else p=$puerto_b; fi
+  # Al pasar al a, que se apague la cola de la sala del b (su última nota): si no, se contaría como sonido del a en
+  # el limitador del b.
+  [ "$plato" = b ] || sleep 8
+  while read -r capa; do
+    IFS=$'\t' read -r pa pb < <(picos_de "$capa" "$plato" "$p")
+    if [ "$plato" = a ]; then suyo=$pa otro=$pb; else suyo=$pb otro=$pa; fi
+    if awk -v p="$suyo" 'BEGIN { exit !(p <= 0.01) }'; then
+      sleep 1; IFS=$'\t' read -r pa pb < <(picos_de "$capa" "$plato" "$p")
+      if [ "$plato" = a ]; then suyo=$pa otro=$pb; else suyo=$pb otro=$pa; fi
+    fi
+    if awk -v s="$suyo" -v o="$otro" 'BEGIN { exit !(s > 0.01 && o < 0.001) }'; then
+      echo "test: plato $plato, $capa: suena por su limitador (pico $suyo) y no por el del otro"
+    else
+      echo "test: plato $plato, $capa: por su limitador pico $suyo, por el del otro pico $otro (tiene que sonar solo por el suyo)"
+      tail -n 20 "$tmp/b/cables.log" "$tmp/cables.log"; exit 1
+    fi
+  done < <(awk '($1 == "capa" || $1 == "gm") && NF > 2 { print $2 }' "$inst")
+done
+echo "test: dos platos a la vez sin pisarse: cada uno, con su MIDI, su rack y su limitador"
+# .#rec en el plato b graba su limitador (limitador-b), no el del a.
+"${plato_b[@]}" setsid timeout -s INT 4 grabar "$tmp/b/rec.wav" >"$tmp/b/rec.log" 2>&1 &
+g=$!
+sleep 1
+oscsend 127.0.0.1 "$puerto_b" /dirt/play sssfsfsfsisf s arpegio cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+wait "$g"
+if grep -q "grabando «limitador-b:Output L» y «limitador-b:Output R»" "$tmp/b/rec.log" && grep -q "grabado en estéreo" "$tmp/b/rec.log"; then
+  echo "test: rec del plato b graba su limitador (limitador-b), en estéreo"
+else
+  echo "test: rec del plato b no graba su limitador:"; cat "$tmp/b/rec.log"; exit 1
+fi
+
+# Ableton Link (ESTUDIO_LINK=1): dos Tidal con Link comparten el tempo (el segundo coge el del primero al entrar); sin
+# Link, un Tidal no lo sigue (Link va apagado por defecto: un estudio no arrastra el tempo de otro sin pedirlo). Solo
+# Tidal, sin sonar: manda a puertos donde no escucha nadie.
+tidal_con() {
+  # tidal_con PUERTO LINK ÓRDENES ESPERA QUEDA: un Tidal que, tras ESPERA s, hace sus órdenes y sale QUEDA s después.
+  ( sleep "$4"; printf '%s\n' "$3"; sleep "$5"; echo ':quit' ) |
+    ESTUDIO_PUERTO="$1" ESTUDIO_PUERTO_TIDAL=$(($1 - 51000)) ESTUDIO_LINK="$2" \
+      timeout 120 "$ESTUDIO_GHCI" -ignore-dot-ghci -ghci-script "$ESTUDIO_BOOT" 2>&1
+}
+cps='getcps >>= putStrLn . ("cps " ++) . show . (fromRational :: Rational -> Double)'
+tidal_con $((ESTUDIO_PUERTO + 300)) 1 "setcps 0.6" 0 30 >"$tmp/link-a.log" &
+link_a=$!
+sleep 8
+tidal_con $((ESTUDIO_PUERTO + 301)) 1 "$cps" 4 2 >"$tmp/link-b.log"
+tidal_con $((ESTUDIO_PUERTO + 302)) 0 "$cps" 4 2 >"$tmp/link-c.log"
+wait "$link_a"
+con=$(sed -n 's/.*cps \([0-9.]*\).*/\1/p' "$tmp/link-b.log" | head -1)
+sin=$(sed -n 's/.*cps \([0-9.]*\).*/\1/p' "$tmp/link-c.log" | head -1)
+if awk -v c="${con:-0}" -v s="${sin:-0}" 'BEGIN { exit !(c > 0.59 && c < 0.61 && (s < 0.59 || s > 0.61)) }'; then
+  echo "test: con Link, dos Tidal comparten el tempo (el segundo coge el del primero: cps $con); sin Link, no (cps $sin)"
+else
+  echo "test: Link: el Tidal con Link tiene cps ${con:-?} (el otro puso 0.6) y el de sin Link ${sin:-?} (no tiene que seguirlo)"
+  tail -n 5 "$tmp/link-a.log" "$tmp/link-b.log" "$tmp/link-c.log"; exit 1
 fi

@@ -44,9 +44,9 @@ exec </dev/null
 
 uso() { echo "uso: nix run .#directo -- [CANCIÓN.tidal] [--ensayo | --emitir] [--comprobar]" >&2; exit 2; }
 raiz=$PWD
-datos="$raiz/.data/directo"
+datos="${ESTUDIO_DATA:-$raiz/.data}/directo"
 obsdir="$datos/obs/obs-studio"
-fuente="${ESTUDIO_DIRECTO_FUENTE:-estudio-directo}" descripcion="Estudio: directo (el limitador)"
+fuente="${ESTUDIO_DIRECTO_FUENTE:-estudio-directo${ESTUDIO_SUFIJO:-}}" descripcion="Estudio: directo (el limitador${ESTUDIO_SUFIJO:-})"
 clave="${ESTUDIO_TWITCH_CLAVE:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-clave}"
 servicio="${ESTUDIO_TWITCH_SERVICIO:-}"
 escenas="${ESTUDIO_DIRECTO_ESCENAS:-$ESTUDIO_ESCENAS}"
@@ -63,7 +63,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -n "$cancion" ] || { [ -f "$raiz/.data/cancion" ] && cancion=$(cat "$raiz/.data/cancion"); }
+[ -n "$cancion" ] || { [ -f "${ESTUDIO_DATA:-$raiz/.data}/cancion" ] && cancion=$(cat "${ESTUDIO_DATA:-$raiz/.data}/cancion"); }
 if [ -n "$ensayo" ] && [ -n "$emitir" ]; then echo "directo: --ensayo no emite y --emitir sí: uno u otro" >&2; exit 2; fi
 
 # La calidad de la emisión (ESTUDIO_DIRECTO_CALIDAD): la pantalla del directo es de 1080 y OBS la escala. Por defecto
@@ -236,7 +236,7 @@ puertos_limitador() {
   if [ -n "${ESTUDIO_DIRECTO_PUERTOS:-}" ]; then
     printf '%s\n%s\n' "${ESTUDIO_DIRECTO_PUERTOS%%,*}" "${ESTUDIO_DIRECTO_PUERTOS##*,}"
   else
-    printf '%s\n%s\n' "limitador:Output L" "limitador:Output R"
+    printf '%s\n%s\n' "limitador${ESTUDIO_SUFIJO:-}:Output L" "limitador${ESTUDIO_SUFIJO:-}:Output R"
   fi
 }
 

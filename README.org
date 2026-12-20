@@ -55,6 +55,12 @@ solo depende de nixpkgs. Lo que se puede cambiar sin reconstruir vive en =estudi
 | =nix run .#test= | El estudio arranca, contra un JACK de mentira y sin sonar |
 | =nix develop= | audacity, =piano= (VMPK + FluidSynth; ojo: el teclado aún no se conecta solo al piano), mixxx y ffmpeg |
 
+Dos estudios a la vez en el mismo ordenador (los platos de una mesa de DJ): =ESTUDIO_PLATO=b nix run .#ide= (o
+=.#dev=, =.#tocar=, =.#rec=, =.#grabar=…) levanta un segundo estudio con sus propios puertos (+100), su carpeta
+=.data/plato-b/= y sus nombres de JACK con =-b= (=limitador-b=, =SuperCollider-b=…), sin pisar el primero. Con
+=ESTUDIO_LINK=1=, Tidal comparte el tempo por Ableton Link con quien esté en la red (otro estudio, Ableton, un
+móvil). Los puertos y los nombres de cada plato, en la cabecera de =estudio/plato.sh=.
+
 * Cómo se toca
 
 - *Strudel*: pega el =.js= en [[https://strudel.cc][strudel.cc]] y Ctrl+Enter.

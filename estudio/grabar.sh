@@ -40,7 +40,7 @@ done
 [[ $cola =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "grabar: --cola son segundos («$cola»)" >&2; exit 2; }
 
 raiz=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-datos="$raiz/.data/grabar"
+datos="${ESTUDIO_DATA:-$raiz/.data}/grabar"
 mkdir -p "$datos"
 total=$(awk -f "$ESTUDIO_CABECERA" "$cancion" | awk '$1 == "total" { print $2 }')
 [ -n "$total" ] && [ "$total" -gt 0 ] || {
@@ -50,7 +50,7 @@ total=$(awk -f "$ESTUDIO_CABECERA" "$cancion" | awk '$1 == "total" { print $2 }'
 nombre=$(basename "$cancion" .tidal)
 salida=${salida:-$datos/$nombre.ogg}
 bruto="$datos/$nombre-bruto.wav"
-compas="${ESTUDIO_COMPAS:-$raiz/.data/compas}"
+compas="${ESTUDIO_COMPAS:-${ESTUDIO_DATA:-$raiz/.data}/compas}"
 export ESTUDIO_COMPAS="$compas"
 rm -f "$compas" "$bruto"
 
@@ -77,7 +77,7 @@ if [ -n "${ESTUDIO_GRABAR_TOCA:-}" ]; then
   toca=$!
 else
   "$ESTUDIO_TOCAR" "$cancion" || { para; exit 1; }
-  echo resetCycles >>"${ESTUDIO_TIDAL_IN:-$raiz/.data/tidal.in}"
+  echo resetCycles >>"${ESTUDIO_TIDAL_IN:-${ESTUDIO_DATA:-$raiz/.data}/tidal.in}"
 fi
 
 # 3. Hasta el último compás: con el último compás que ha sonado (y su hora), cuándo acaba el último de la canción.

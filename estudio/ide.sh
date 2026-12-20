@@ -30,8 +30,11 @@ set -uo pipefail
 : "${ESTUDIO_IDE_BIN:?se lanza con nix run .#ide}"
 
 raiz=$PWD
-datos="$raiz/.data/ide"
-sock=.data/process-compose.sock
+# El plato (estudio/plato.sh, ESTUDIO_PLATO): su carpeta de datos, sus puertos y su sesión de zellij. Con
+# ESTUDIO_PLATO=b, un segundo estudio al lado del primero.
+datos="${ESTUDIO_DATA:-$raiz/.data}/ide"
+sock="${ESTUDIO_DATA:-$raiz/.data}/process-compose.sock"
+d_ide=${datos#"$raiz"/}
 # Los programas del flake van delante; lo demás (lo que ponga ESTUDIO_AGENTE), detrás.
 export PATH="$ESTUDIO_IDE_PATH:$PATH"
 
@@ -116,7 +119,7 @@ comprueba_muestras() {
     fi
     echo "ide: app muestras: abierta de verdad, sin asistente, sin bienvenida y sin buscar actualizaciones"
   fi
-  echo "ide: app muestras: preconfigurada en .data/ide/audacity (sin asistente, sin bienvenida, sin buscar actualizaciones ni mandar datos de uso)"
+  echo "ide: app muestras: preconfigurada en $d_ide/audacity (sin asistente, sin bienvenida, sin buscar actualizaciones ni mandar datos de uso)"
 }
 
 # Escritorios (EWMH, el estándar de los gestores de ventanas; no depende de cuál): las apps gráficas a su escritorio,
@@ -273,7 +276,7 @@ levantado() { [ -S "$sock" ] && process-compose process list -U -u "$sock" >/dev
 ajeno() {
   local p="${ESTUDIO_PUERTO:-57120}" m=""
   ss -Hlun "sport = :$p" 2>/dev/null | grep -q . && m="el puerto $p (el de SuperDirt) está ocupado"
-  pw-link -o 2>/dev/null | grep -q "^limitador:" && m="${m:+$m; }hay un rack (un limitador) en el grafo de audio"
+  pw-link -o 2>/dev/null | grep -q "^limitador${ESTUDIO_SUFIJO:-}:" && m="${m:+$m; }hay un rack (limitador${ESTUDIO_SUFIJO:-}) en el grafo de audio"
   [ -n "$m" ] && echo "$m"
 }
 
@@ -361,7 +364,7 @@ if [ "$solo_apps" = no ] && ! levantado; then
       "páralo y vuelve a lanzar ide (para abrir solo las apps, --solo-apps)" >&2
     exit 1
   fi
-  echo "ide: levanto el estudio (nix run .#dev) en segundo plano; su registro, en .data/ide/dev.log" >&2
+  echo "ide: levanto el estudio (nix run .#dev) en segundo plano; su registro, en $d_ide/dev.log" >&2
   setsid "$ESTUDIO_DEV" -t=false > "$datos/dev.log" 2>&1 < /dev/null &
 fi
 
@@ -381,7 +384,7 @@ for a in $elegidas; do
   setsid "$ESTUDIO_IDE_BIN" abre "$a" > "$datos/$a.log" 2>&1 < /dev/null &
   echo $! > "$pidf"
   setsid "$ESTUDIO_IDE_BIN" coloca "$!" "$a" "$esc" > "$datos/$a.coloca.log" 2>&1 < /dev/null &
-  echo "ide: abro $a (registro en .data/ide/$a.log)" >&2
+  echo "ide: abro $a (registro en $d_ide/$a.log)" >&2
 done
 [ "$solo_apps" = si ] && exit 0
 
@@ -390,7 +393,7 @@ genera_layout "$cancion" no > "$kdlf"
 if [ -n "${ZELLIJ:-}" ]; then
   exec zellij action new-tab --layout "$kdlf" --name estudio
 fi
-sesion=$(basename "$raiz"); sesion="estudio-${sesion//[^a-zA-Z0-9_-]/-}"
+sesion=$(basename "$raiz"); sesion="estudio-${sesion//[^a-zA-Z0-9_-]/-}${ESTUDIO_SUFIJO:-}"
 if zj list-sessions -n -s 2>/dev/null | grep -qxF "$sesion"; then
   exec_zj() { zj attach "$sesion"; }
 else
