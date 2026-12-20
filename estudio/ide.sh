@@ -246,7 +246,7 @@ genera_layout "$cancion" no > "$kdlf"
 if [ -n "${ZELLIJ:-}" ]; then
   exec zellij action new-tab --layout "$kdlf" --name estudio
 fi
-sesion="estudio-$(basename "$raiz" | tr -c 'a-zA-Z0-9_-\n' '-')"
+sesion=$(basename "$raiz"); sesion="estudio-${sesion//[^a-zA-Z0-9_-]/-}"
 if zj list-sessions -n -s 2>/dev/null | grep -qxF "$sesion"; then
   exec_zj() { zj attach "$sesion"; }
 else
