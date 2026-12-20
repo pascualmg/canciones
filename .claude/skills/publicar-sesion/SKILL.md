@@ -91,8 +91,15 @@ describa lo que se ve. Si hay varias, la mejor arriba y el resto en la sección 
                             EQ, limitador y el máster (LUFS y pico medidos)
 * El código entero       <- el .tidal final en un bloque #+BEGIN_SRC haskell, o un enlace al fichero del repo si es largo
 * Lo que me llevo        <- comentarios libres de Cecilio: qué funcionó, qué no, qué probaría la próxima vez
+* Aprende con esta canción
+                         <- 2-4 conceptos de música que aparecen en ESTA canción, para Pascual, que no sabe
+                            solfeo: qué es (un arpegio, un compás, un acorde, una escala menor, el tempo, un
+                            sidechain…), cómo suena aquí (en qué minuto oírlo) y su línea de código. Sin dar nada
+                            por sabido y sin repetir lo explicado en posts anteriores: enlaza al post donde salió.
 ```
 
+- **Cada post enseña algo de música**: Pascual no sabe solfeo ni teoría y quiere ir aprendiendo con sus
+  canciones. Explica cada término la primera vez que sale, en una frase y con el minuto donde se oye.
 - La voz es la de Cecilio, en primera persona y sin jerga innecesaria: es un post para que lo lea cualquiera.
 - El código va tal cual sonó: si hubo un error que lo dejaba mudo, se cuenta, que es parte de la historia.
 - Las capturas de pantalla, solo si se ven bien y **sin xmobar** (recortadas). Un vídeo de la pantalla nunca va al
