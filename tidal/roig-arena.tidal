@@ -6,17 +6,21 @@
 -- el compas 70 cae en la posicion 2 de 4 (70 mod 4 = 2) y por eso los acordes van girados;
 -- el corazon del susto late a 4 veces su velocidad; y se despide con 4 bombos, bd*4.
 -- El porque del 4 se lo guardan ellos.
+--
+-- 20-dic: con el rack del estudio. Fuera la vida extra (la «seta» de chip: cansaba); en su sitio, en el
+-- alivio, un violin electrico de Surge XT que resbala al final de cada nota (niiiiau). El fondo y los colchones, el pad de Surge (s "colchon"); el bajo, Surge (s "bajo"); el bombo va por la
+-- orbita 1 y empuja a los Surge por el sidechain.
 -- Ojo: Tidal llama c5 a la nota que Strudel llama c4 (todo una octava "mas" de nombre).
 --
 -- 102 compases a 128 BPM (unos 3 min 17 s):
 --   0-7    LLEGADA: latido grave y un lapiz dibujando un corazon
 --   8-15   NERVIOS: el latido se acelera, tic tac, el bicho, ruido que sube
 --   16-31  SOLO DE PIANO bajo la lluvia
---   32-39  entra LA VIDA EXTRA; tartamudea antes de estallar
+--   32-39  el piano crece y el redoble avisa
 --   40-61  TODO JUNTO
 --   62-69  EL SUSTO: la furgoneta casi se para. Todo tropieza, se frena y se oscurece;
 --          al final solo queda el corazon a mil
---   70-85  EL ALIVIO: el motor arranca. La vida extra 4 veces, sobre 4 acordes
+--   70-85  EL ALIVIO: el motor arranca. Un violin electrico, 4 veces, sobre 4 acordes
 --          (La menor, Fa, Do, Sol): 4 vueltas de 4 compases, y cada vuelta suma algo
 --   86-101 LA LLEGADA A CASA: calma, piano solo, vuelve el lapiz... y cuatro golpes de bombo,
 --          la primera linea de codigo que escribimos juntos. Ahi empezo todo esto.
@@ -33,6 +37,17 @@ let grados = "<0 -2 -4 -3 0 2 -1 -3>" :: Pattern Int
     -- la posicion 2 de 4 (70 mod 4 = 2): asi el 70 es La menor, el 71 Fa, el 72 Do, el 73 Sol.
     cuatroAcordes = "<2 -1 0 -2>" :: Pattern Int
     cuatro o p = n (toScale menor (p + cuatroAcordes) + o)
+    -- el arco del violin, un compas por nota: entra un poco por debajo, vibra y al final resbala hacia abajo
+    arco = sig a :: Pattern Double
+      where a t | x < 0.1 = 6500 + x / 0.1 * 1692
+                | x < 0.65 = 8192 + 450 * sin (2 * pi * 5.5 * c)
+                | otherwise = max 0 (8192 - (x - 0.65) / 0.3 * 8192)
+              where c = fromRational t :: Double
+                    x = c - fromIntegral (floor c :: Int)
+
+-- Los Surge, en su sitio al empezar: patches de las capas y la rueda de tono recta
+once $ stack [s "arpegio" # midicmd "program" # progNum 0, s "melodia" # midicmd "program" # progNum 3,
+  s "arpegio" # midicmd "bend" # midibend 8192, s "melodia" # midicmd "bend" # midibend 8192]
 
 -- LATIDO de nervios (0-15) y, en el susto (68-69), el corazon a mil
 d1 $ seccion "<t!16 f!52 t!2 f!32>" $ fast "<1!8 2!8 1!52 4!2 1!32>" $ s "[bd bd] ~ ~ ~" # lpf 200 # gain 1.1
@@ -55,24 +70,17 @@ d4 $ seccion "<f!16 t!46 f!40>" $ escala (-3) "0 2 4 7 4 2" # s "superpiano" # v
 d5 $ seccion "<f!16 t!16 f!70>" $ degradeBy 0.6 $ n (toScale menor (segment 8 $ irand 8) + 21) # s "superpiano" # velocity 0.6 # gain 1.25 # room 0.5 # size 0.9
 d6 $ seccion "<f!20 t!42 f!40>" $ n "<[e6 ~ c6 ~] [a5 ~ c6 ~] [f5 a5 d6 ~] [e6 ~ b5 ~] [e6 ~ c6 a5] [g5 ~ e6 ~] [d6 ~ b5 g5] [e6 ~ ~ ~]>" # s "superpiano" # velocity 1 # gain 1.45 # room 0.4 # size 0.8
 
--- LA VIDA EXTRA mutante (32-61)
-d7 $ seccion "<f!32 t!30 f!40>" $ iter 4 $ off (3/16) (|+ n 7) $ sometimesBy 0.3 (|+ n 3) $ escala 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.1 # lpf (slow 4 $ range 900 5000 perlin) # delay 0.35 # delaytime 0.1875 # delayfb 0.45 # gain 0.75
-
--- VIDA EXTRA: tartamudeo (39) y frase al caer (40)
-d8 $ stack [ seccion "<f!39 t f!62>" $ n "[e7 g7]*2 [e7 g7]*2 [e7 g7]*4 [e7 g7 e8 c8 d8 g8]" # s "superchip" # sustain 0.08
-  , seccion "<f!40 t f!61>" $ n "[e7 g7 e8 c8 d8 g8] ~ ~ ~" # s "superchip" # sustain 0.08 # delay 0.3 # delaytime 0.1875 # delayfb 0.4 ]
-
 -- REDOBLE (36-39) y CUERPO: bombo, sub, percusion (40-61)
 d9 $ seccion "<f!36 t!4 f!62>" $ s "sn*<4 8 16 32>" # gain 0.9
-d10 $ seccion "<f!40 t!22 f!40>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95
-  , escala (-27) "~ 0 0 0" # s "supersaw" # lpf 400 # sustain 0.12 # gain 0.9
+d10 $ seccion "<f!40 t!22 f!40>" $ stack [ s "bd*4" # shape 0.3 # gain 0.95 # orbit 1
+  , escala (-27) "~ 0 0 0" # s "bajo" # sustain 0.12
   , degradeBy 0.25 $ s "[~ lt]*2, ~ cp, hh*8" # gain 0.85 ]
 
 -- EL BICHO (8-15 y 40-61)
 d11 $ seccion "<f!8 t!8 f!24 t!22 f!40>" $ degradeBy 0.4 $ escala (-15) "<0 ~ 7 ~> ~ <3 5> ~" # s "superfork" # vowel "<a o e u>" # pan rand # room 0.4 # size 0.9
 
 -- EL FONDO (0-67): acordes largos, hasta que en el susto solo queda el corazon
-d12 $ seccion "<t!68 f!34>" $ n "<[a3,e4,c5] [f3,c4,a4] [d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [c4,g4,e5] [g3,d4,b4] [e3,b3,gs4]>" # s "supersaw" # lpf (slow 8 $ range 300 1800 perlin) # sustain 1.8 # room 0.5 # size 0.9 # gain 0.65
+d12 $ seccion "<t!68 f!34>" $ n "<[a3,e4,c5] [f3,c4,a4] [d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [c4,g4,e5] [g3,d4,b4] [e3,b3,gs4]>" # s "colchon" # sustain 1.8 # gain 0.8
 
 -- EL SUSTO (62-69): la furgoneta casi se para.
 -- El tempo se va frenando (62-67), el ritmo tropieza (se saltan golpes), el motor tose y todo
@@ -81,30 +89,36 @@ d14 $ cps "<0.5333!62 0.5 0.45 0.4 0.35 0.3 0.3 0.5333!34>"
 d15 $ seccion "<f!62 t!6 f!34>" $ stack [ degradeBy 0.5 $ s "bd*4" # shape 0.4 # gain 1
   , degradeBy 0.45 $ s "bd*8" # lpf 140 # shape 0.5 # gain 1.2
   , degradeBy 0.5 $ s "superstatic*8" # bandf 350 # bandq 1.5 # sustain 0.12 # gain 1.1
-  , escala (-27) "0 ~ ~ 0 ~ 0 ~ ~" # s "supersaw" # lpf 250 # sustain 0.3 # gain 0.9 ]
+  , escala (-27) "0 ~ ~ 0 ~ 0 ~ ~" # s "bajo" # sustain 0.3 ]
 Sound.Tidal.Boot.all $ while "<f!62 t!6 f!34>" (# lpf 600)
 
--- EL ALIVIO (70-85): el motor tose... y arranca. Y la vida extra, 4 veces por 4:
+-- EL ALIVIO (70-85): el motor tose... y arranca. Y el violin, 4 veces por 4:
 -- 4 vueltas de 4 compases (Am F C G). Cada vuelta suma una capa:
---   70-73 el chip solo | 74-77 + el bajo | 78-81 + una segunda voz una octava arriba
---   82-85 todo: bombo a 4, palmas, y la frase al doble de velocidad
+--   70-73 el violin solo | 74-77 + el bajo | 78-81 + el violin una octava arriba
+--   82-85 todo: bombo a 4, palmas y charles
 d16 $ seccion "<f!70 t f!31>" $ n (range (-30) (-15) saw) # s "supersaw" # lpf 900 # sustain 1.9 # gain 0.9
-p "vida4" $ seccion "<f!70 t!12 f!20>" $ cuatro 9 "4 6 11 9 10 13 ~ ~" # s "superchip" # sustain 0.08 # delay 0.25 # delaytime 0.1875 # delayfb 0.35 # gain 0.9
-p "bajo4" $ seccion "<f!74 t!12 f!16>" $ cuatro (-27) "0 ~ 0 0" # s "supersaw" # lpf 500 # sustain 0.15 # gain 0.9
-p "octava4" $ seccion "<f!78 t!4 f!20>" $ cuatro 9 "11 13 18 16 17 20 ~ ~" # s "superchip" # sustain 0.06 # pan 0.7 # gain 0.6
-p "vuelta4" $ seccion "<f!82 t!4 f!16>" $ stack [ cuatro 9 (fast 2 "4 6 11 9 10 13 ~ ~") # s "superchip" # sustain 0.07 # gain 0.9
-  , cuatro 9 (fast 2 "11 13 18 16 17 20 ~ ~") # s "superchip" # sustain 0.05 # pan 0.7 # gain 0.55
-  , s "bd*4" # shape 0.3 # gain 1
+p "bajo4" $ seccion "<f!74 t!12 f!16>" $ cuatro (-27) "0 ~ 0 0" # s "bajo" # sustain 0.15
+p "vuelta4" $ seccion "<f!82 t!4 f!16>" $ stack [ s "bd*4" # shape 0.3 # gain 1 # orbit 1
   , s "~ cp ~ cp, hh*8" # gain 0.8 ]
-p "colchon4" $ seccion "<f!70 t!16 f!16>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "supersaw" # lpf 1600 # sustain 1.8 # room 0.5 # size 0.9 # gain 0.6
+-- EL VIOLIN ELECTRICO (70-85): una nota larga por compas sobre La menor, Fa, Do y Sol (mi, do, mi, re),
+-- cada una con su resbalon: niiiiau. Lo toca la capa arpegio con el patch Leads/Violini Solo (progNum 10).
+-- En las dos ultimas vueltas (78-85) se dobla a la octava.
+p "violin-programa" $ seccion "<f!69 t f!16 t f!15>" $ s "arpegio" # midicmd "program"
+  # progNum (sig (\t -> if t < 80 then 10 else 0))
+p "violin" $ seccion "<f!70 t!16 f!16>" $ (1/16) ~> n "<e6 c6 e6 d6>" # s "arpegio" # legato 0.95 # gain 1.1
+p "violin-octava" $ seccion "<f!78 t!8 f!16>" $ (1/16) ~> n "<e7 c7 e7 d7>" # s "arpegio" # legato 0.95 # gain 0.8
+p "violin-arco" $ seccion "<f!70 t!16 f!16>" $ segment 64 $ s "arpegio" # midicmd "bend" # midibend arco
+p "violin-recto" $ seccion "<f!86 t f!15>" $ s "arpegio" # midicmd "bend" # midibend 8192
+
+p "colchon4" $ seccion "<f!70 t!16 f!16>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "colchon" # sustain 1.8 # gain 0.75
 
 -- LA LLEGADA A CASA (86-101): calma. Sin percusion, sin lluvia. Piano solo, despacio,
 -- un colchon suave y vuelve el lapiz (90-97). Un ultimo acorde (98)...
 -- y cuatro golpes de bombo (100): s "bd*4", la primera linea que escribimos juntos.
 p "casa-arpegio" $ seccion "<f!86 t!12 f!4>" $ cuatro (-3) "0 2 4 7" # s "superpiano" # velocity 0.6 # gain 1.2 # room 0.6 # size 0.9
 p "casa-melodia" $ seccion "<f!88 t!10 f!4>" $ n "<[e6 ~ g6 ~] [d6 ~ b5 ~] [e6 ~ ~ c6] [a5 ~ c6 ~]>" # s "superpiano" # velocity 0.8 # gain 1.3 # room 0.6 # size 0.9
-p "casa-colchon" $ seccion "<f!86 t!12 f!4>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "supersaw" # lpf 700 # sustain 1.9 # room 0.6 # size 0.9 # gain 0.4
+p "casa-colchon" $ seccion "<f!86 t!12 f!4>" $ n "<[c4,g4,e5] [g3,d4,b4] [a3,e4,c5] [f3,c4,a4]>" # s "colchon" # sustain 1.9 # gain 0.5
 p "ultimo-acorde" $ seccion "<f!98 t f!3>" $ n "[a3,e4,a4,c5,e5]" # s "superpiano" # velocity 0.7 # gain 1.3 # room 0.7 # size 0.95
-p "cuatro-bombos" $ seccion "<f!100 t f>" $ s "bd*4" # gain 1.1
+p "cuatro-bombos" $ seccion "<f!100 t f>" $ s "bd*4" # gain 1.1 # orbit 1
 
 resetCycles
