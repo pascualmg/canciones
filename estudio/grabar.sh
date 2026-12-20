@@ -80,29 +80,12 @@ else
   echo resetCycles >>"${ESTUDIO_TIDAL_IN:-${ESTUDIO_DATA:-$raiz/.data}/tidal.in}"
 fi
 
-# 3. Hasta el último compás: con el último compás que ha sonado (y su hora), cuándo acaba el último de la canción.
+# 3. Hasta el último compás (compas.sh hasta: con el último compás que ha sonado y su hora, cuándo acaba el último).
 [ -z "${ESTUDIO_GRABAR_TRAZA:-}" ] || set -x
-limite=$((SECONDS + ${ESTUDIO_GRABAR_ESPERA:-30}))
-fin="" empezada=""
-while true; do
-  ahora=$(date +%s.%N)
-  if a=$("$ESTUDIO_COMPAS_BIN" ahora 2>/dev/null); then
-    read -r c cps ultimo <<< "$a"
-    # Hasta que no se apunta el compás 0 (el resetCycles), lo que suena es lo de antes: no cuenta.
-    awk -v c="$ultimo" 'BEGIN { exit !(c < 1) }' && empezada=1
-    [ -z "$empezada" ] ||
-      fin=$(awk -v t="$ahora" -v c="$c" -v cps="$cps" -v n="$total" 'BEGIN { printf "%.3f", t + (n - c) / cps }')
-  fi
-  if [ -z "$fin" ]; then
-    if [ "$SECONDS" -ge "$limite" ]; then
-      echo "grabar: no suena nada (en ${ESTUDIO_GRABAR_ESPERA:-30} s, ni un compás): ¿está levantado nix run .#dev?" >&2
-      para; exit 1
-    fi
-  elif awk -v t="$ahora" -v f="$fin" 'BEGIN { exit !(t >= f) }'; then
-    break
-  fi
-  sleep 0.2
-done
+if ! ESTUDIO_COMPAS_ESPERA="${ESTUDIO_GRABAR_ESPERA:-30}" "$ESTUDIO_COMPAS_BIN" hasta "$total"; then
+  echo "grabar: no suena nada (en ${ESTUDIO_GRABAR_ESPERA:-30} s, ni un compás): ¿está levantado nix run .#dev?" >&2
+  para; exit 1
+fi
 "$ESTUDIO_TOCAR" --parar >/dev/null 2>&1
 [ -z "$toca" ] || kill -- "-$toca" 2>/dev/null
 echo "grabar: compás $total: hush; la cola, $cola s" >&2

@@ -390,6 +390,48 @@ else
   tail -n 5 "$tmp/link-a.log" "$tmp/link-b.log" "$tmp/link-c.log"; exit 1
 fi
 
+# .#tocar --una-vez y --desde N, con un Tidal de verdad que lee la entrada (como el del panel) y el SuperDirt del plato
+# a: una canción de 4 compases a 240 BPM (un compás por segundo). --una-vez acaba sola tras el último compás y manda
+# «hush»; --desde 2 empieza en el compás 2 (setCycle 2) y acaba dos compases antes.
+printf '%s\n' "-- 4 compases · 240 BPM" "setcps (240/60/4)" 'd1 $ s "superpiano" # n "c"' >"$tmp/cuatro.tidal"
+touch "$ESTUDIO_TIDAL_IN"
+tail -n0 -F --pid=$$ "$ESTUDIO_TIDAL_IN" 2>/dev/null |
+  ESTUDIO_PUERTO_TIDAL=$((ESTUDIO_PUERTO - 51000 + 350)) timeout 120 "$ESTUDIO_GHCI" -ignore-dot-ghci -ghci-script "$ESTUDIO_BOOT" \
+  >"$tmp/tidal-tocar.log" 2>&1 &
+tidal_tocar=$!
+# Lo que escribe el arranque sale mezclado con lo de Tidal: el final de la carga es «Loaded GHCi configuration».
+for _ in $(seq 300); do grep -q "Loaded GHCi configuration" "$tmp/tidal-tocar.log" && break; sleep 0.1; done
+# Antes, otra canción que se para en el compás 0: la de la prueba vuelve a empezar en el 0 y SuperDirt tiene que
+# apuntarlo igual (si solo apuntara los compases nuevos, --una-vez no la vería empezar).
+printf '%s\n' 'setcps 1' 'd1 $ s "superpiano" # n "c" # gain 0.5' resetCycles >>"$ESTUDIO_TIDAL_IN"
+# A 1 compás por segundo: en 4 s, el compás 0 que queda apuntado ya no suena (compas.sh ahora no dice nada).
+sleep 0.5; echo hush >>"$ESTUDIO_TIDAL_IN"; sleep 4
+tocar_una() {
+  local t0 r
+  t0=$(date +%s.%N)
+  tocar "$tmp/cuatro.tidal" "$@" >"$tmp/tocar.log" 2>&1; r=$?
+  awk -v a="$t0" -v b="$(date +%s.%N)" -v r="$r" 'BEGIN { printf "%d %.1f\n", r, b - a }'
+}
+read -r rc_toda dura_toda < <(tocar_una --una-vez)
+hush_toda=$(tail -n 1 "$ESTUDIO_TIDAL_IN")
+read -r rc_desde dura_desde < <(tocar_una --una-vez --desde 2)
+desde=$(tail -n 2 "$ESTUDIO_TIDAL_IN" | tr '\n' ' ')
+kill "$tidal_tocar" 2>/dev/null
+if [ "$rc_toda" -eq 0 ] && [ "$hush_toda" = hush ] && awk -v d="$dura_toda" 'BEGIN { exit !(d >= 3.5 && d < 9) }'; then
+  echo "test: tocar --una-vez toca la canción una vez y para sola ($dura_toda s para 4 compases)"
+else
+  echo "test: tocar --una-vez: sale con $rc_toda en $dura_toda s y lo último es «$hush_toda» (tenía que acabar en hush tras 4 compases)"
+  cat "$tmp/tocar.log"; tail -n 8 "$tmp/tidal-tocar.log"
+  echo "(el compás que apunta SuperDirt, $ESTUDIO_COMPAS: «$(cat "$ESTUDIO_COMPAS" 2>/dev/null)»)"; tail -n 5 "$tmp/superdirt.log"; exit 1
+fi
+if [ "$rc_desde" -eq 0 ] && [ "$desde" = "setCycle 2 hush " ] &&
+   awk -v d="$dura_desde" -v t="$dura_toda" 'BEGIN { exit !(d >= 1.5 && d <= t - 1.5) }'; then
+  echo "test: tocar --desde 2 empieza en el compás 2 ($dura_desde s para los 2 que quedan)"
+else
+  echo "test: tocar --desde 2: sale con $rc_desde en $dura_desde s (la entera, $dura_toda s) y acaba en «$desde»"
+  cat "$tmp/tocar.log"; exit 1
+fi
+
 # .#enviar y .#recibir: dos PipeWire de mentira (estudio/red-prueba.conf, sin tarjeta, cada uno con su
 # PIPEWIRE_RUNTIME_DIR y un WirePlumber sin hardware), uno manda y el otro recibe por ROC en 127.0.0.1. Lo que se
 # manda es un tono (en vez del limitador, ESTUDIO_ENVIAR_PUERTOS); lo que se le enchufa de más al envío (un «micro»),

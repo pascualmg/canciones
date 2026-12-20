@@ -24,7 +24,11 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     `samples/`) y `tidal` (un ghci con BootTidal que lee de `.data/tidal.in`). Su registro, en
     `.data/`.
   - `nix run .#tocar -- tidal/x.tidal` manda la canción entera al Tidal del panel, sentencia a
-    sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`.
+    sentencia, sin tocar el teclado de nadie; `nix run .#tocar -- --parar` es `hush`. Con
+    `--desde N` empieza en el compás N (`setCycle N`) y con `--una-vez` la toca una vez y para sola
+    tras el último compás de la cabecera (sin bucle).
+  - `nix run .#nueva -- nombre` crea `tidal/nombre.tidal` desde la plantilla: cabecera (historia y
+    secciones), `setcps`, `seccion`, programas y bends a su sitio y `resetCycles`. Pasa `.#check`.
   - `nix run .#rec -- fichero.wav` graba la salida del estudio (los puertos del limitador del rack, o los de SuperDirt
     sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar).
   - `nix run .#grabar -- tidal/x.tidal [-o x.ogg]`: la canción de punta a punta en un ogg masterizado. Graba,

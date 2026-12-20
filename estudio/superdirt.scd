@@ -45,12 +45,16 @@ s.waitForBoot {
   // más la latencia). Lo leen el pane del compás de nix run .#ide y nix run .#grabar (para parar tras el último). Un
   // ciclo es un compás.
   if("ESTUDIO_COMPAS".getenv.notNil) {
-    var ultimo = nil;
+    var ultimo = nil, cuando = 0;
     ~dirt.receiveAction = { |e|
       var c = e[\cycle];
       // También si alguien ha borrado el fichero (.#grabar lo borra al empezar): si no, el compás 0 no se apuntaría.
-      if(c.notNil and: { c.floor != ultimo or: { File.exists("ESTUDIO_COMPAS".getenv).not } }) {
+      // Y si hace más de compás y medio que no se apunta nada: una canción que empieza (resetCycles) en el mismo
+      // compás en que acabó la de antes (el 0, otra vez) también se apunta; si no, .#tocar --una-vez no la ve empezar.
+      if(c.notNil and: { c.floor != ultimo or: { File.exists("ESTUDIO_COMPAS".getenv).not }
+          or: { Main.elapsedTime - cuando > (1.5 / (e[\cps] ? 1).max(0.01)) } }) {
         ultimo = c.floor;
+        cuando = Main.elapsedTime;
         File.use("ESTUDIO_COMPAS".getenv, "w", { |f| f.write("% % %\n".format(c, e[\cps] ? 0, e[\latency] ? 0)) });
       };
     };

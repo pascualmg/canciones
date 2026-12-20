@@ -209,7 +209,7 @@
         prueba = guion "prueba" ./estudio/test.sh
           [ superdirtArranque rack grabar grabarCancion compas pkgs.jack2 pkgs.a2jmidid pkgs.jack-example-tools pkgs.liblo
             pkgs.sox pkgs.gawk pkgs.gnugrep pkgs.util-linux
-            red mesa pkgs.pipewire pkgs.wireplumber pkgs.alsa-utils ]
+            red mesa tocar pkgs.pipewire pkgs.wireplumber pkgs.alsa-utils ]
           {
             ESTUDIO_LIBJACK = "${pkgs.jack2}/lib";
             # Tidal, para la prueba de Link (dos Tidal que comparten el tempo).
@@ -219,7 +219,12 @@
             ESTUDIO_RED_PRUEBA_CONF = ./estudio/red-prueba.conf;
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
           };
-        tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
+        tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] {
+          ESTUDIO_TROCEAR = ./estudio/trocear.awk;
+          # --una-vez: el final de la canción, de la cabecera y del compás que suena.
+          ESTUDIO_COMPAS_BIN = "${compas}/bin/compas";
+          ESTUDIO_CABECERA = ./estudio/cabecera.awk;
+        };
         # El compás que suena (lo escribe SuperDirt) con la cabecera de la canción: el pane del compás y .#grabar.
         compas = guion "compas" ./estudio/compas.sh [ pkgs.gawk ] { ESTUDIO_CABECERA = ./estudio/cabecera.awk; };
         # .#grabar: la canción de punta a punta (rec, tocar, parar tras el último compás, recortar, masterizar, ogg).
@@ -246,6 +251,11 @@
             FONTCONFIG_FILE = fuentes;
           };
         grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
+        # .#nueva NOMBRE: una canción desde la plantilla (cabecera, setcps, seccion, programas y bends, resetCycles).
+        nueva = guion "nueva" ./estudio/nueva.sh [ pkgs.gawk ] {
+          ESTUDIO_PLANTILLA = ./estudio/nueva.plantilla;
+          ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
+        };
         # .#mesa: el crossfader de los dos platos (el de aquí y el que llega por la red), con teclado o un mando MIDI.
         mesa = guion "mesa" ./estudio/mesa.sh [ pkgs.pipewire pkgs.jq pkgs.gawk pkgs.gnugrep pkgs.alsa-utils ] { };
         # .#enviar y .#recibir: el audio del estudio de un portátil a otro por la red privada (ROC, de PipeWire).
@@ -405,6 +415,8 @@
           recibir = enLaRaiz pkgs "recibir" ''exec ${e.red}/bin/red recibir "$@"'';
           # La mesa: el volumen del plato A (el de aquí) y del B (el de .#recibir), con un crossfader.
           mesa = enLaRaiz pkgs "mesa" ''exec ${e.mesa}/bin/mesa "$@"'';
+          # Una canción nueva desde la plantilla, en tidal/.
+          nueva = enLaRaiz pkgs "nueva" ''exec ${e.nueva}/bin/nueva "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
@@ -424,6 +436,22 @@
 
       checks = paraCada (pkgs:
         let e = estudio pkgs; in {
+          # La plantilla de .#nueva pasa .#check tal cual, con la cabecera que leen el compás y .#grabar.
+          nueva = pkgs.runCommand "nueva" { } ''
+            export HOME=$TMPDIR
+            mkdir proyecto && cd proyecto
+            ${e.nueva}/bin/nueva de-prueba
+            ${e.comprobar}/bin/comprobar tidal/de-prueba.tidal
+            cabecera=$(${pkgs.gawk}/bin/awk -f ${./estudio/cabecera.awk} tidal/de-prueba.tidal | tr '\n' ' ')
+            [ "$cabecera" = "total 32 bpm 120 seccion 0 7 INTRO seccion 8 15 ESTROFA seccion 16 23 ESTRIBILLO seccion 24 31 FINAL " ] ||
+              { echo "nueva: la cabecera dice «$cabecera»"; exit 1; }
+            for m in resetCycles 'setcps (120/60/4)' 'midibend 8192' 'progNum 3' 'let seccion'; do
+              grep -qF "$m" tidal/de-prueba.tidal || { echo "nueva: a la plantilla le falta «$m»"; exit 1; }
+            done
+            if ${e.nueva}/bin/nueva de-prueba 2>/dev/null; then echo "nueva: pisa una canción que ya existe"; exit 1; fi
+            echo "nueva: la plantilla pasa check, con su cabecera, y no pisa"
+            touch $out
+          '';
           # Las canciones son los tests del proyecto: cada .tidal evalúa, sin sonar (en el sandbox no hay audio).
           canciones = pkgs.runCommand "canciones" { } ''
             export HOME=$TMPDIR

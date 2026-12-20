@@ -1,0 +1,32 @@
+-- @NOMBRE@ (Tidal). @FECHA@
+-- 32 compases · 120 BPM
+--
+-- LA HISTORIA (se lee de arriba abajo, igual que suena)
+--
+-- Qué cuenta la canción, sección a sección: de dónde sale, qué pasa y cómo acaba. Escríbela antes que el código.
+--
+-- LAS SECCIONES (del compás A al B, los dos dentro; las leen el pane del compás, .#tocar --una-vez y .#grabar)
+--    0-7    INTRO: el colchón solo
+--    8-15   ESTROFA: entra el ritmo
+--   16-23   ESTRIBILLO: entra la melodía
+--   24-31   FINAL: se van quitando capas
+
+hush
+
+setcps (120/60/4)
+
+-- Las capas de Surge, cada una en su programa de serie (progNum, en el orden de «instrumentos») y con la rueda de
+-- tono en el centro (8192): si la canción de antes los cambió, aquí vuelven a su sitio.
+once $ stack [@PROGRAMAS@]
+once $ stack [@BENDS@]
+
+-- seccion: la capa suena solo en los compases que diga la máscara («t» suena, «f» calla; «t!8» son 8 compases).
+-- Las máscaras de 32 pasos van de compás en compás: la canción entera.
+let seccion m = mask (m :: Pattern Bool)
+
+d1 $ seccion "<t!32>" $ n "<[0,4,7] [-3,0,4] [-7,-3,0] [-5,-1,2]>" # s "@COLCHON@" # legato 1.05 # gain 0.7
+d2 $ seccion "<f!8 t!20 f!4>" $ s "bd*4" # orbit 1 # gain 1
+d3 $ seccion "<f!8 t!16 f!8>" $ n "<0 -3 -7 -5>" # s "@BAJO@" # legato 0.5 # gain 0.9
+d4 $ seccion "<f!16 t!8 f!8>" $ n "0 2 4 7" # s "@MELODIA@" # legato 0.9 # gain 0.8 # room 0.4
+
+resetCycles

@@ -4,6 +4,7 @@
 #
 #   ahora              el ciclo que suena ahora («ciclo cps último», el ciclo con decimales y el último apuntado) o
 #                      nada si no suena (sin fichero o sin compás nuevo en más de dos compases)
+#   hasta N [DESDE]    espera al final del compás N-1 de una canción que empieza en DESDE (ver hasta())
 #   linea [CANCIÓN]    una línea: compás (desde 0, como las cabeceras), tempo y sección (y cuánto falta para la
 #                      siguiente); la canción, la última que se ha tocado («cancion» en la carpeta de datos del
 #                      plato, la escribe .#tocar) o la que se le diga
@@ -55,10 +56,37 @@ linea() {
     }' <<< "$cab"
 }
 
+# hasta N [DESDE]: espera a que acabe el compás N-1 (el último de una canción de N compases) de una canción que empieza
+# en el compás DESDE (0 si no se dice; lo pone quien la toca, con resetCycles o setCycle). Hasta que no se apunta un
+# compás de [DESDE, DESDE+1), lo que suena es lo de antes y no cuenta. Sale con 1 si en ESTUDIO_COMPAS_ESPERA segundos
+# (30) no suena ni un compás de la canción.
+hasta() {
+  local total=$1 desde=${2:-0} limite fin="" empezada="" a c cps ultimo t
+  limite=$((SECONDS + ${ESTUDIO_COMPAS_ESPERA:-30}))
+  while true; do
+    t=$(date +%s.%N)
+    if a=$(ahora); then
+      read -r c cps ultimo <<< "$a"
+      awk -v c="$ultimo" -v d="$desde" 'BEGIN { exit !(c >= d && c < d + 1) }' && empezada=1
+      [ -z "$empezada" ] ||
+        fin=$(awk -v t="$t" -v c="$c" -v cps="$cps" -v n="$total" 'BEGIN { printf "%.3f", t + (n - c) / cps }')
+    fi
+    if [ -z "$fin" ]; then
+      [ "$SECONDS" -lt "$limite" ] || return 1
+    elif awk -v t="$t" -v f="$fin" 'BEGIN { exit !(t >= f) }'; then
+      return 0
+    fi
+    sleep 0.2
+  done
+}
+
 case "${1:-}" in
   ahora) ahora ;;
+  hasta)
+    [[ ${2:-} =~ ^[0-9]+$ ]] && [[ ${3:-0} =~ ^[0-9]+$ ]] || { echo "uso: compas.sh hasta N [DESDE]" >&2; exit 2; }
+    hasta "$2" "${3:-0}" ;;
   linea) linea "${2:-}" ;;
   pane)
     while true; do printf '\033[H\033[2J%s' "$(linea "${2:-}")"; sleep 0.5; done ;;
-  *) echo "uso: compas.sh ahora | linea [CANCIÓN] | pane [CANCIÓN]" >&2; exit 2 ;;
+  *) echo "uso: compas.sh ahora | hasta N [DESDE] | linea [CANCIÓN] | pane [CANCIÓN]" >&2; exit 2 ;;
 esac
