@@ -123,6 +123,63 @@ y luego, otra melodía.
 - *Melodía*: Surge (VHS Soundtrack), con sala.
 - Todo pasa por la mezcla del estudio y el limitador. Máster: -13,5 LUFS, pico real -1,0 dB.
 
+* Tócala en el navegador
+
+Cada canción tiene también una versión en [[https://strudel.cc][Strudel]], el hermano de Tidal que funciona en el
+navegador: abre el enlace y pulsa el botón de play (o Ctrl+Enter). Es una *versión aproximada*: no lleva el rack de
+sintes del estudio (Surge XT) ni su mezcla, sino los sonidos que trae Strudel, así que suena más sencilla que el
+audio de arriba. A cambio, puedes tocar el código y oír el cambio al momento.
+
+- [[https://strudel.cc/#Ly8gU0NBTkw6IHVuYSBjYW5jacOzbiBxdWUgc2UgcGxpZWdhICh2ZXJzacOzbiBTdHJ1ZGVsLCBwYXJhIHRvY2FybGEgZW4gZWwgbmF2ZWdhZG9yKQovLyBDb21wdWVzdGEgcG9yIENlY2lsaW8gY29uIGNhcnRhIGxpYnJlLCAyMC1kaWMtMjAyNiwgY29uIGVsIEFETiBkZSBsYSBsaXN0YSDCq0NvbW8gT3B1czogbWVsb2TDrWFzIHF1ZSBjcmVjZW7Cuy4KLy8gTGEgb3JpZ2luYWwgZXN0w6EgZW4gdGlkYWwvc2NhbmwudGlkYWwgKEhhc2tlbGwpLCBjb24gbG9zIHNpbnRlcyBkZSBTdXJnZSBYVC4gRXN0YSBlcyB1bmEgdmVyc2nDs24gYXByb3hpbWFkYSBjb24KLy8gbG9zIHNvbmlkb3MgZGUgU3RydWRlbC4gMTIyIEJQTSwgRmEgbWVub3IsIDEyOCBjb21wYXNlcy4KLy8KLy8gTGEgZm9ybWEgZXMgdW5hIGZ1bmNpw7NuOiBsYXMgY2FwYXMgZW50cmFuIGRlIHVuYSBlbiB1bmEgKGNvbW8gdW4gc2NhbmwgcXVlIHZhIGFjdW11bGFuZG8pIHkgbHVlZ28gc2UgdmFuIGVuCi8vIE9UUk8gb3JkZW4uIExhIMO6bHRpbWEgcXVlIHF1ZWRhIGVzIGxhIHByaW1lcmEgcXVlIHNvbsOzOiBlbCBtb3Rpdm8gdnVlbHZlIHNvbG8uCi8vIChFbiBTdHJ1ZGVsLCBsYXMgY29taWxsYXMgZG9ibGVzIHNvbiBwYXRyb25lczsgbGFzIHNpbXBsZXMsIHRleHRvIG5vcm1hbCBkZSBKYXZhU2NyaXB0LikKLy8gQXF1w60gbGEgZm9ybWEgc2UgY2FsY3VsYSBjb24gSmF2YVNjcmlwdDogwqtzdWVuYShjYXBhLCBzZWNjaW9uKcK7IGRpY2Ugc2kgdW5hIGNhcGEgc3VlbmEgZW4gdW5hIHNlY2Npw7NuLCB5IGRlIGFow60KLy8gc2FsZSBsYSBtw6FzY2FyYSBkZSBjYWRhIGNhcGEuCnNldGNwbSgxMjIgLyA0KQoKY29uc3QgY2FwYXMgPSBbJ21vdGl2bycsICdjb2xjaG9uJywgJ2Jham8nLCAncHVsc28nLCAnZmFzZScsICdjaGFybGVzJywgJ21lbG9kaWEnLCAndGV4dHVyYSddCmNvbnN0IHNhbGlkYSA9IFsncHVsc28nLCAnY2hhcmxlcycsICd0ZXh0dXJhJywgJ21lbG9kaWEnLCAnYmFqbycsICdjb2xjaG9uJywgJ2Zhc2UnXQpjb25zdCBzZWNjaW9uZXMgPSBjYXBhcy5sZW5ndGggKyAxICsgc2FsaWRhLmxlbmd0aCAgICAgICAgICAvLyA4IGRlIHN1YmlkYSwgbGEgY2ltYSB5IDcgZGUgYmFqYWRhID0gMTYKY29uc3Qgc3VlbmEgPSAoY2FwYSwgc2VjKSA9PgogIHNlYyA8IGNhcGFzLmxlbmd0aCA%2FIGNhcGFzLmluZGV4T2YoY2FwYSkgPD0gc2VjIDogICAgICAgICAgLy8gc3ViaWRhOiB0YWtlIChzZWMgKyAxKSBjYXBhcwogIHNlYyA9PT0gY2FwYXMubGVuZ3RoID8gdHJ1ZSA6ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gbGEgY2ltYTogdG9kYXMKICAhc2FsaWRhLnNsaWNlKDAsIHNlYyAtIGNhcGFzLmxlbmd0aCkuaW5jbHVkZXMoY2FwYSkgICAgICAgIC8vIGJhamFkYTogcXVpdGEgbGFzIHF1ZSB5YSBzZSBmdWVyb24KY29uc3QgZm9ybWEgPSAoY2FwYSkgPT4gbWluaSggICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC8vIDggY29tcGFzZXMgcG9yIHNlY2Npw7NuOyBtaW5pKCkgbG8gdnVlbHZlIHBhdHLDs24KICAnPCcgKyBBcnJheS5mcm9tKHsgbGVuZ3RoOiBzZWNjaW9uZXMgfSwgKF8sIHNlYykgPT4gKHN1ZW5hKGNhcGEsIHNlYykgPyAxIDogMCkgKyAnITgnKS5qb2luKCcgJykgKyAnPicpCgpjb25zdCBwcm9nID0gIjwwIC0yIDIgLTE%2BIi5zbG93KDIpICAgICAgICAgICAgICAgICAgICAgICAgICAgLy8gRmEgbWVub3IsIFJlIGJlbW9sLCBMYSBiZW1vbCwgTWkgYmVtb2wKY29uc3QgbW90aXZvID0gIjxbMCAyIDQgNyA0IDIgMCAyXSBbMCAyIDQgNyA5IDcgNCAyXT4iICAgICAvLyBlbCBvc3RpbmF0bzogdW4gYXJwZWdpbyBxdWUgbm8gY2FtYmlhCgokOiBuKG1vdGl2by5hZGQocHJvZykpLnNjYWxlKCJGNTptaW5vciIpLnMoImdtX2VwaWFubzEiKS5nYWluKC43KQogIC5wYW4oc2luZS5zbG93KDMpLnJhbmdlKC4zLCAuNykpLnJvb20oLjMpLm1hc2soZm9ybWEoJ21vdGl2bycpKS5fcGlhbm9yb2xsKCkKJDogbigiWzAsMiw0XSIuYWRkKHByb2cpKS5zY2FsZSgiRjQ6bWlub3IiKS5zKCJzYXd0b290aCIpLmxwZigxMTAwKS5hdHRhY2soLjQpLnJlbGVhc2UoMS41KQogIC5yb29tKC41KS5nYWluKC4yKS5tYXNrKGZvcm1hKCdjb2xjaG9uJykpCiQ6IG4oIjAgfiB%2BIDAgfiB%2BIDAgfiIuYWRkKHByb2cpKS5zY2FsZSgiRjI6bWlub3IiKS5zKCJzYXd0b290aCIpLmxwZig2MDApLmRlY2F5KC4zKS5zdXN0YWluKC4zKQogIC5nYWluKC41NSkubWFzayhmb3JtYSgnYmFqbycpKQokOiBzKCJiZCo0IikuYmFuaygiUm9sYW5kVFI5MDkiKS5scGYoMzAwMCkuZ2FpbiguOSkubWFzayhmb3JtYSgncHVsc28nKSkKJDogcygifiB%2BIH4gfiBjcCB%2BIH4gfiIpLmJhbmsoIlJvbGFuZFRSOTA5Iikucm9vbSguNSkuc2l6ZSguOCkuZ2FpbiguNTUpLm1hc2soZm9ybWEoJ3B1bHNvJykpCi8vIExBIEZBU0U6IGVsIG1pc21vIG1vdGl2byBlbiBwaWFubywgdW5hIG9jdGF2YSBhcnJpYmEsIHF1ZSBzZSByZXRyYXNhIHVuYSBzZW1pY29yY2hlYSAoMS8xNikgZW4gY2FkYSBzZWNjacOzbgokOiBuKG1vdGl2by5hZGQocHJvZykpLnNjYWxlKCJGNjptaW5vciIpLnMoInBpYW5vIikubGF0ZSgiPDAgMSAyIDMgNCA1IDYgNz4iLnNsb3coOCkuZGl2KDE2KSkKICAubHBmKDQwMDApLnJvb20oLjUpLnNpemUoLjgpLnBhbiguNykuZ2FpbiguNDUpLm1hc2soZm9ybWEoJ2Zhc2UnKSkKJDogcygifiBoaCB%2BIGhoIH4gaGggfiBbaGggaGhdIikuYmFuaygiUm9sYW5kVFI5MDkiKS5wYW4oLjYpLmdhaW4oLjUpLm1hc2soZm9ybWEoJ2NoYXJsZXMnKSkKJDogcygiaGgqMTYiKS5iYW5rKCJSb2xhbmRUUjkwOSIpLmRlZ3JhZGVCeSguNSkuaHBmKDgwMDApLnBhbiguMzUpLmdhaW4oLjMpLm1hc2soZm9ybWEoJ2NoYXJsZXMnKSkKJDogbigiPFs0IH4gfiAyIH4gfiAwIH5dIFt%2BIH4gMiB%2BIDQgfiA1IDRdIFs0IH4gfiAyIH4gfiAwIH5dIFt%2BIH4gLTEgfiAwIH4gfiB%2BXT4iKS5zY2FsZSgiRjU6bWlub3IiKQogIC5zKCJ0cmlhbmdsZSIpLmF0dGFjayguMDUpLnJlbGVhc2UoLjYpLmRlbGF5KC4zKS5kZWxheXRpbWUoLjM3NSkuZGVsYXlmZWVkYmFjayguMzUpCiAgLnJvb20oLjQ1KS5zaXplKC43KS5nYWluKC40KS5tYXNrKGZvcm1hKCdtZWxvZGlhJykpCiQ6IHMoImhoKjE2IikuYmFuaygiUm9sYW5kVFI5MDkiKS5ocGYoOTUwMCkuZ2FpbihwZXJsaW4uc2xvdyg0KS5yYW5nZSguMDgsIC4yNSkpLnBhbihyYW5kKQogIC5tYXNrKGZvcm1hKCd0ZXh0dXJhJykpCiQ6IHMoIn4gfiB%2BIH4gfiB%2BIH4gd2hpdGUiKS5kZWNheSguMDgpLnN1c3RhaW4oMCkuaHBmKDMwMDApLmRlZ3JhZGVCeSguNSkucm9vbSguNikuZ2FpbiguMykKICAubWFzayhmb3JtYSgndGV4dHVyYScpKQo%3D][Tocar «scanl» en strudel.cc]] (el código: =strudel/09-scanl.js=)
+
+#+BEGIN_SRC js
+// SCANL: una canción que se pliega (versión Strudel, para tocarla en el navegador)
+// Compuesta por Cecilio con carta libre, 20-dic-2026, con el ADN de la lista «Como Opus: melodías que crecen».
+// La original está en tidal/scanl.tidal (Haskell), con los sintes de Surge XT. Esta es una versión aproximada con
+// los sonidos de Strudel. 122 BPM, Fa menor, 128 compases.
+//
+// La forma es una función: las capas entran de una en una (como un scanl que va acumulando) y luego se van en
+// OTRO orden. La última que queda es la primera que sonó: el motivo vuelve solo.
+// (En Strudel, las comillas dobles son patrones; las simples, texto normal de JavaScript.)
+// Aquí la forma se calcula con JavaScript: «suena(capa, seccion)» dice si una capa suena en una sección, y de ahí
+// sale la máscara de cada capa.
+setcpm(122 / 4)
+
+const capas = ['motivo', 'colchon', 'bajo', 'pulso', 'fase', 'charles', 'melodia', 'textura']
+const salida = ['pulso', 'charles', 'textura', 'melodia', 'bajo', 'colchon', 'fase']
+const secciones = capas.length + 1 + salida.length          // 8 de subida, la cima y 7 de bajada = 16
+const suena = (capa, sec) =>
+  sec < capas.length ? capas.indexOf(capa) <= sec :          // subida: take (sec + 1) capas
+  sec === capas.length ? true :                              // la cima: todas
+  !salida.slice(0, sec - capas.length).includes(capa)        // bajada: quita las que ya se fueron
+const forma = (capa) => mini(                                // 8 compases por sección; mini() lo vuelve patrón
+  '<' + Array.from({ length: secciones }, (_, sec) => (suena(capa, sec) ? 1 : 0) + '!8').join(' ') + '>')
+
+const prog = "<0 -2 2 -1>".slow(2)                           // Fa menor, Re bemol, La bemol, Mi bemol
+const motivo = "<[0 2 4 7 4 2 0 2] [0 2 4 7 9 7 4 2]>"     // el ostinato: un arpegio que no cambia
+
+$: n(motivo.add(prog)).scale("F5:minor").s("gm_epiano1").gain(.7)
+  .pan(sine.slow(3).range(.3, .7)).room(.3).mask(forma('motivo'))._pianoroll()
+$: n("[0,2,4]".add(prog)).scale("F4:minor").s("sawtooth").lpf(1100).attack(.4).release(1.5)
+  .room(.5).gain(.2).mask(forma('colchon'))
+$: n("0 ~ ~ 0 ~ ~ 0 ~".add(prog)).scale("F2:minor").s("sawtooth").lpf(600).decay(.3).sustain(.3)
+  .gain(.55).mask(forma('bajo'))
+$: s("bd*4").bank("RolandTR909").lpf(3000).gain(.9).mask(forma('pulso'))
+$: s("~ ~ ~ ~ cp ~ ~ ~").bank("RolandTR909").room(.5).size(.8).gain(.55).mask(forma('pulso'))
+// LA FASE: el mismo motivo en piano, una octava arriba, que se retrasa una semicorchea (1/16) en cada sección
+$: n(motivo.add(prog)).scale("F6:minor").s("piano").late("<0 1 2 3 4 5 6 7>".slow(8).div(16))
+  .lpf(4000).room(.5).size(.8).pan(.7).gain(.45).mask(forma('fase'))
+$: s("~ hh ~ hh ~ hh ~ [hh hh]").bank("RolandTR909").pan(.6).gain(.5).mask(forma('charles'))
+$: s("hh*16").bank("RolandTR909").degradeBy(.5).hpf(8000).pan(.35).gain(.3).mask(forma('charles'))
+$: n("<[4 ~ ~ 2 ~ ~ 0 ~] [~ ~ 2 ~ 4 ~ 5 4] [4 ~ ~ 2 ~ ~ 0 ~] [~ ~ -1 ~ 0 ~ ~ ~]>").scale("F5:minor")
+  .s("triangle").attack(.05).release(.6).delay(.3).delaytime(.375).delayfeedback(.35)
+  .room(.45).size(.7).gain(.4).mask(forma('melodia'))
+$: s("hh*16").bank("RolandTR909").hpf(9500).gain(perlin.slow(4).range(.08, .25)).pan(rand)
+  .mask(forma('textura'))
+$: s("~ ~ ~ ~ ~ ~ ~ white").decay(.08).sustain(0).hpf(3000).degradeBy(.5).room(.6).gain(.3)
+  .mask(forma('textura'))
+#+END_SRC
+
 * El código entero
 
 En el repo: =tidal/scanl.tidal=. Unas 70 líneas, y casi la mitad son comentarios.

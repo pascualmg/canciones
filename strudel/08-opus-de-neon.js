@@ -10,7 +10,7 @@ setcpm(124/4)
 
 const acordes = "<0 -2 2 -1>"            // Fam Reb Lab Mib
 const acordesB = "<0 -2 -1 -3>"          // Fam Reb Mib Do
-const escalasB = (raiz) => `<${raiz}:minor ${raiz}:minor ${raiz}:minor ${raiz}:harmonic minor>`
+const escalasB = (raiz) => mini('<' + raiz + ':minor ' + raiz + ':minor ' + raiz + ':minor ' + raiz + ':harmonic:minor>')
 const arpegio = "0 2 4 7 4 2 4 9"
 const arpegioDoble = "0 2 4 7 4 2 4 9 0 2 4 7 11 9 7 4"
 
@@ -31,21 +31,21 @@ const neon = (p) => p.s("square").lpf(filtro).lpq(4).decay(.15).sustain(0)
 // EL ARPEGIO
 $: neon(n(arpegio.add(acordes)).scale("F4:minor")).gain(.5)
   .mask("<1!56 0!8 1!16 0!48>")._pianoroll()
-$: neon(n(arpegioDoble.add(acordesB)).scale(escalasB("F4"))).gain(.45)
+$: neon(n(arpegioDoble.add(acordesB)).scale(escalasB('F4'))).gain(.45)
   .mask("<0!56 1!8 0!16 1!48>")._pianoroll()
-$: neon(n(arpegioDoble.add(acordesB)).scale(escalasB("F5"))).off(1/16, x => x).gain(.22).pan(.7)
+$: neon(n(arpegioDoble.add(acordesB)).scale(escalasB('F5'))).off(1/16, x => x).gain(.22).pan(.7)
   .mask("<0!80 1!32 0!16>")
 
 // EL BAJO, bombeando
 $: n("~ 0 0 0 ~ 0 0 0".add(acordes)).scale("F2:minor").s("supersaw").decay(.12).sustain(0).lpf(700)
   .gain(bombeo(.9)).mask("<0!8 1!56 0!64>")._scope()
-$: n("~ 0 0 0 ~ 0 0 0".add(acordesB)).scale(escalasB("F2")).s("supersaw").decay(.12).sustain(0).lpf(800)
+$: n("~ 0 0 0 ~ 0 0 0".add(acordesB)).scale(escalasB('F2')).s("supersaw").decay(.12).sustain(0).lpf(800)
   .gain(bombeo(.9)).mask("<0!80 1!32 0!16>")
 
 // EL COLCHON, bombeando
 $: n("[0,2,4]*16".add(acordes)).scale("F3:minor").s("supersaw").decay(.14).sustain(0).lpf(1500)
   .room(.5).gain(bombeo(.45)).mask("<0!32 1!48 0!48>")
-$: n("[0,2,4]*16".add(acordesB)).scale(escalasB("F3")).s("supersaw").decay(.14).sustain(0)
+$: n("[0,2,4]*16".add(acordesB)).scale(escalasB('F3')).s("supersaw").decay(.14).sustain(0)
   .lpf(signal(c => c < 112 ? 2200 : Math.max(300, 2200 - (c - 112) / 16 * 1900)))
   .room(.5).gain(bombeo(.45)).mask("<0!80 1!48>")
 
@@ -54,14 +54,14 @@ $: n("<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>".add(acordes)).scale("F5:minor")
   .lpf(4000).attack(.02).release(.4).delay(.35).delaytime(.375).delayfeedback(.4)
   .room(signal(c => c >= 64 && c < 72 ? .9 : .4)).size(.95).gain(.4)
   .mask("<0!40 1!32 0!56>")._pianoroll()
-$: n("<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>".add(acordesB)).scale(escalasB("F5")).s("sawtooth")
+$: n("<[4 ~ ~ 2] [4 ~ 7 ~] [9 ~ ~ 7] [4 ~ 2 ~]>".add(acordesB)).scale(escalasB('F5')).s("sawtooth")
   .lpf(5000).attack(.02).release(.4).delay(.35).delaytime(.375).delayfeedback(.4).room(.4).gain(.4)
   .mask("<0!80 1!32 0!16>")._pianoroll()
 
 // LA MELODIA B, la que responde
 $: n("<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>".add(acordes)).scale("F5:minor").s("square")
   .lpf(3000).decay(.3).sustain(0).pan(.3).room(.4).gain(.3).mask("<0!56 1!8 0!64>")
-$: n("<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>".add(acordesB)).scale(escalasB("F5")).s("square")
+$: n("<[~ 11 ~ 9] [~ 7 ~ ~] [~ 9 ~ 11] [~ 6 ~ ~]>".add(acordesB)).scale(escalasB('F5')).s("square")
   .lpf(3500).decay(.3).sustain(0).pan(.3).room(.4).gain(.3).mask("<0!88 1!24 0!16>")
 
 // LA BATERIA

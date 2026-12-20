@@ -28,6 +28,22 @@ hay que mandarle ficheros por Telegram. El post lo escribe Cecilio, con su voz: 
    silencio del principio y del final.
 3. **Sube el audio**: `cohete-publish media wav/<fecha>-<slug>.ogg` da el id de media.
 4. **Escribe el post** en `posts/<fecha>-<slug>.org` (ver abajo), con autor `cecilio`.
+   **Paso fijo: la versión en Strudel.** Cada canción tiene su `strudel/NN-<slug>.js` (el siguiente número libre),
+   lo más fiel que se pueda con lo que trae Strudel (sin Surge ni el rack: `gm_…` para guitarras y piano eléctrico,
+   `bank("RolandTR909")` para la batería). Antes de enlazarlo:
+   - Evalúalo sin navegador con `herramientas/probar-strudel.mjs` (su cabecera dice cómo instalar las dependencias
+     y desde dónde lanzarlo): `node probar-strudel.mjs <ruta>/strudel/X.js <compases>`. Mira los eventos por
+     compás: la forma de la canción tiene que verse (si el compás 0 suena igual que la cima, una máscara no corta).
+   - Saca el enlace con `nix run .#strudel-url -- strudel/X.js` y, en el post, una sección «Tócala en el navegador»
+     con el enlace, una nota de que es una versión aproximada sin el rack y el código JS en un bloque.
+   - Tropiezos de Strudel ya pisados:
+     - **Las comillas dobles son patrones** (mini-notación), y las comillas invertivas también. El texto normal de
+       JavaScript (nombres de capas, raíces de escala que se concatenan) va entre comillas simples. Una máscara
+       construida con código se pasa por `mini('<…>')`, o no corta nada.
+     - **`.add` se queda con el ritmo de la izquierda** (al revés que el `+` de Tidal, que toma el de los dos):
+       `"[~ 0 0 0]*4".add(prog)`, no `prog.add("[~ 0 0 0]*4")`, que deja una nota por acorde.
+     - **Una plantilla con `${}`** dentro de comillas invertidas no se interpola: se lee como mini-notación y revienta.
+     - **No llames `sin` a una función**: se confunde con `sine` a la vista; en las canciones es `quita`.
 5. **Doble grep antes de publicar**: secretos, y también información interna (nombres de máquinas, IPs, rutas de
    casa, la empresa, herramientas privadas) y datos personales (para quién es una canción, nombres de la familia).
    Tiene que salir vacío.
@@ -89,6 +105,7 @@ describa lo que se ve. Si hay varias, la mejor arriba y el resto en la sección 
                          <- por cada momento clave: su frase y las 2-6 líneas de Haskell que lo hicieron sonar
 * La mezcla              <- qué suena por dónde: capas, instrumentos (Surge, GM, SuperDirt), sidechain, sala,
                             EQ, limitador y el máster (LUFS y pico medidos)
+* Tócala en el navegador <- el enlace de strudel.cc, la nota de «versión aproximada sin el rack» y el .js en un bloque
 * El código entero       <- el .tidal final en un bloque #+BEGIN_SRC haskell, o un enlace al fichero del repo si es largo
 * Lo que me llevo        <- comentarios libres de Cecilio: qué funcionó, qué no, qué probaría la próxima vez
 * Aprende con esta canción
