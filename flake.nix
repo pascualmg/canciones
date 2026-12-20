@@ -333,6 +333,10 @@
             printf ';; -*- lexical-binding: t -*-\n(setq user-emacs-directory "%s/emacs.d/")\n(load "%s/%s.el" nil t)\n' \
               "$datos" "${spacemacs}" "$f" > "$datos/emacs.d/$f.el"
           done
+          # Mientras arranca, la línea de mensajes callada (todo sigue en *Messages*): Spacemacs dice «Loading
+          # /ruta/del/proyecto/...» y en un directo se vería la ruta (con el usuario). Al acabar, se limpia y vuelve.
+          printf '(setq inhibit-message t)\n(add-hook (quote window-setup-hook) (lambda () (setq inhibit-message nil) (message "")) 90)\n' \
+            >> "$datos/emacs.d/early-init.el"
           # Las notas de la versión de Spacemacs, ya vistas: la portada es la del estudio.
           mkdir -p "$datos/emacs.d/.cache"
           [ -f "$datos/emacs.d/.cache/spacemacs-buffer.el" ] ||
@@ -402,7 +406,11 @@
             export HOME=$TMPDIR/casa XDG_CACHE_HOME=$TMPDIR/cache ESTUDIO_DATOS=$TMPDIR/datos
             mkdir -p $HOME
             cp -r ${self} proyecto && chmod -R u+w proyecto && cd proyecto
-            ${e.editor}/bin/editor --comprobar | tee $TMPDIR/salida
+            ${e.editor}/bin/editor --comprobar 2>$TMPDIR/errores | tee $TMPDIR/salida
+            # Al arrancar, nada de «Loading /ruta/...» en la línea de mensajes: en un directo enseñaría la ruta del
+            # proyecto (con el usuario). En batch, lo que saldría en ella va a stderr.
+            if grep "^Loading /" $TMPDIR/errores; then echo "editor: la línea de mensajes enseña rutas al arrancar"; exit 1; fi
+            echo "editor: la línea de mensajes no enseña rutas al arrancar" | tee -a $TMPDIR/salida
             grep -q "editor: bajado de ELPA: nada" $TMPDIR/salida
             grep -q "editor: sin instalar: nada" $TMPDIR/salida
             cp $TMPDIR/salida $out
