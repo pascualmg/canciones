@@ -18,6 +18,16 @@ export ESTUDIO_MUESTRAS="${ESTUDIO_MUESTRAS:-$PWD/samples}"
 # Las capas de Surge XT: las del proyecto (instrumentos en la raíz) o las de la semilla.
 [ ! -f instrumentos ] || export ESTUDIO_INSTRUMENTOS="$PWD/instrumentos"
 
+# Con PipeWire, SuperCollider se enchufa al arrancar a «system:playback_1» y «_2», que en una tarjeta de más de dos
+# canales pueden ser FL y LFE. Se le dicen los dos de verdad: FL y FR de la salida por defecto.
+if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ] && [ -z "${SC_JACK_DEFAULT_OUTPUTS:-}" ]; then
+  desc=$(pactl -f json list sinks 2>/dev/null | jq -r --arg d "$(pactl get-default-sink 2>/dev/null)" \
+    '.[] | select(.name == $d) | .description' 2>/dev/null || true)
+  salidas=$(pw-jack jack_lsp 2>/dev/null | grep -F "${desc:-sin salida}:" |
+    awk '/:playback_FL$/ && !l { l = $0 } /:playback_FR$/ && !r { r = $0 } END { if (l != "" && r != "") print l "," r }')
+  [ -z "$salidas" ] || export SC_JACK_DEFAULT_OUTPUTS="$salidas"
+fi
+
 case "${ESTUDIO_AUDIO:-pw-jack}" in
   pw-jack) exec pw-jack sclang -l "$ESTUDIO_SCLANG_CONF" "$ESTUDIO_ARRANQUE" ;;
   jack) exec sclang -l "$ESTUDIO_SCLANG_CONF" "$ESTUDIO_ARRANQUE" ;;

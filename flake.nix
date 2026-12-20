@@ -174,7 +174,8 @@
           exec ${pkgs.bash}/bin/bash ${fichero} "$@"
         '';
 
-        superdirtArranque = guion "superdirt-arranque" ./estudio/superdirt.sh [ sc pkgs.pipewire.jack ] {
+        superdirtArranque = guion "superdirt-arranque" ./estudio/superdirt.sh
+          [ sc pkgs.pipewire.jack pkgs.jack-example-tools pkgs.pulseaudio pkgs.jq pkgs.gawk pkgs.gnugrep pkgs.coreutils ] {
           ESTUDIO_SCLANG_CONF = sclangConf;
           ESTUDIO_ARRANQUE = arranque;
           ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
@@ -206,7 +207,7 @@
             ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
           };
         tocar = guion "tocar" ./estudio/tocar.sh [ pkgs.gawk ] { ESTUDIO_TROCEAR = ./estudio/trocear.awk; };
-        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
+        grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] { };
         piano = guion "piano" ./estudio/piano.sh [ pkgs.fluidsynth pkgs.vmpk pkgs.alsa-utils ] {
           ESTUDIO_SOUNDFONT = "${pkgs.soundfont-ydp-grand}/share/soundfonts/YDP-GrandPiano.sf2";
         };

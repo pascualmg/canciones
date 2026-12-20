@@ -6,6 +6,7 @@
 #   cables       hace los cables de rack/cables y los mantiene (si algo se reinicia, los vuelve a hacer); al conectar
 #                una capa, le manda su patch de arranque por SuperDirt
 #   ver          la ventana de Carla con el rack que está sonando (carla-control, por OSC)
+#   estereo      de una lista de puertos de altavoces (por la entrada), el izquierdo y el derecho
 #   comprobar    sin arrancar nada: que cada plugin del rack existe, que cada patch de instrumentos existe y que cada
 #                cable apunta a un plugin del rack; dice las capas y sus patches. Sale con 1 si algo falta
 #
@@ -32,7 +33,15 @@ programas() {
   awk '$1 == "patch" { $1 = ""; sub(/^ +/, ""); print }' "$instrumentos"
 }
 
+# De una lista de puertos de altavoces, el izquierdo y el derecho (FL y FR, o 1 y 2), en ese orden; nunca los dos
+# primeros sin más: en una tarjeta de más canales, el segundo puede ser el LFE.
+estereo() {
+  awk '/:playback_(FL|1)$/ && !l { l = $0 } /:playback_(FR|2)$/ && !r { r = $0 }
+    END { if (l != "" && r != "") print l "\n" r }'
+}
+
 case "$orden" in
+  estereo) estereo ;;
   comprobar)
     mal=0
     echo "rack: instrumentos de $instrumentos"
@@ -124,14 +133,14 @@ CONF
       else
         desc=$(pactl -f json list sinks 2>/dev/null | jq -r --arg d "$(pactl get-default-sink 2>/dev/null)" \
           '.[] | select(.name == $d) | .description' 2>/dev/null)
-        salidas=$(grep -F "$desc:playback_" <<< "$todos" | head -2)
+        salidas=$(grep -F "$desc:playback_" <<< "$todos" | estereo)
         [ -n "$desc" ] && [ -n "$salidas" ] || salidas=$(conjack jack_lsp -p 2>/dev/null |
-          awk '/^[^ \t]/ { p = $0 } /properties:.*input.*physical/ { print p }' | grep -v -i midi | head -2)
+          awk '/^[^ \t]/ { p = $0 } /properties:.*input.*physical/ { print p }' | grep -v -i midi | estereo)
       fi
       conectados=$(conjack jack_lsp -c 2>/dev/null | awk '/^[^ \t]/ { p = $0; next } { sub(/^[ \t]+/, ""); print p "\t" $0 }')
       faltan=0
       nuevos=()
-      # Por origen: si están todos sus destinos, se conectan y se quitan los cables que no son de la tabla.
+      # Por origen: si están todos sus destinos, se conectan y se quitan los cables a altavoces que no son de la tabla.
       while IFS= read -r origen; do
         o=$(resuelve "$origen")
         destinos=()
@@ -146,8 +155,11 @@ CONF
             conjack jack_connect "$o" "$r" >/dev/null 2>&1 && nuevos+=("$origen")
           fi
         done
+        # Solo los que van a una salida de altavoces (lo que enchufa solo SuperCollider al arrancar): los demás son de
+        # alguien (un grabador, un medidor) y se quedan.
         while IFS=$'\t' read -r a b; do
           [ "$a" = "$o" ] || continue
+          case "$b" in *:playback_*) ;; *) continue ;; esac
           printf '%s\n' "${destinos[@]}" | grep -qxF "$b" || conjack jack_disconnect "$a" "$b" >/dev/null 2>&1
         done <<< "$conectados"
       done < <(grep -v '^\s*\(#\|$\)' "$cables" | awk -F' -> ' '{ print $1 }' | awk '!visto[$0]++')

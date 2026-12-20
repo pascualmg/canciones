@@ -13,7 +13,13 @@ set -uo pipefail
 [ $# -eq 1 ] && [ -n "$1" ] || { echo "uso: nix run .#rec -- FICHERO.wav (Ctrl+C para parar)" >&2; exit 2; }
 fichero=$1
 conjack() { if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then pw-jack "$@"; else "$@"; fi; }
-puertos=$(conjack jack_lsp 2>/dev/null || true)
+# Los puertos por su nombre de PipeWire (pw-link) con PipeWire, o de JACK con un JACK de verdad: son los mismos para
+# los clientes de JACK (SuperCollider, el rack), no para los nodos de PipeWire (que en JACK llevan delante la app).
+if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
+  puertos=$(pw-link -o 2>/dev/null || true)
+else
+  puertos=$(jack_lsp 2>/dev/null || true)
+fi
 if [ -n "${ESTUDIO_REC_PUERTOS:-}" ]; then
   izq=${ESTUDIO_REC_PUERTOS%%,*} der=${ESTUDIO_REC_PUERTOS##*,}
 elif grep -qxF "limitador:Output L" <<< "$puertos"; then
@@ -39,18 +45,37 @@ for p in "$izq" "$der"; do
   fi
 done
 
-# Lo que le llega al grabador (jack_rec se llama jackrec): los puertos enchufados a sus entradas.
-llega() {
-  conjack jack_lsp -c 2>/dev/null | awk '
-    /^[^ \t]/ { puerto = $0; next }
-    { sub(/^[ \t]+/, "") }
-    puerto ~ /^jackrec[^:]*:input/ { print }'
-}
-
-echo "rec: grabando «$izq» y «$der» en $fichero (Ctrl+C para parar)" >&2
-conjack jack_rec -f "$fichero" -d 86400 -b 24 "$izq" "$der" &
-grabador=$!
-# jack_rec puede quedarse colgado al cerrar desde su manejador de señales: si en 2 s no ha salido, se le mata (la
+# El grabador. Con PipeWire (lo normal), pw-record sin enlazar (--target 0) y enlazado a mano a los dos puertos con
+# pw-link: jack_rec con pw-jack se queda en silencio a los pocos segundos, y pw-record con --target a un nodo que no es
+# una fuente se va al micro. Con un JACK de verdad (la prueba), jack_rec, que se llama jackrec.
+nodo="estudio-rec-$$"
+if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
+  llega() {
+    pw-link -l 2>/dev/null | awk -v n="$nodo:" '
+      /^[^ \t]/ { puerto = $0; next }
+      index(puerto, n) == 1 && /\|<-/ { sub(/^[ \t]*\|<- /, ""); print }'
+  }
+  echo "rec: grabando «$izq» y «$der» en $fichero (Ctrl+C para parar)" >&2
+  pw-record --target 0 -P "{ node.name = \"$nodo\" media.role = \"Production\" }" --channels 2 --format s24 \
+    "$fichero" &
+  grabador=$!
+  for _ in $(seq 50); do pw-link -i 2>/dev/null | grep -qxF "$nodo:input_FR" && break; sleep 0.1; done
+  if ! pw-link "$izq" "$nodo:input_FL" || ! pw-link "$der" "$nodo:input_FR"; then
+    kill -INT "$grabador" 2>/dev/null; wait "$grabador" 2>/dev/null; rm -f "$fichero"
+    echo "rec: no puedo enlazar el grabador a «$izq» y «$der»" >&2; exit 1
+  fi
+else
+  llega() {
+    jack_lsp -c 2>/dev/null | awk '
+      /^[^ \t]/ { puerto = $0; next }
+      { sub(/^[ \t]+/, "") }
+      puerto ~ /^jackrec[^:]*:input/ { print }'
+  }
+  echo "rec: grabando «$izq» y «$der» en $fichero (Ctrl+C para parar)" >&2
+  jack_rec -f "$fichero" -d 86400 -b 24 "$izq" "$der" &
+  grabador=$!
+fi
+# El grabador puede quedarse colgado al cerrar desde su manejador de señales: si en 2 s no ha salido, se le mata (la
 # cabecera se arregla después igual).
 para() {
   kill -INT "$grabador" 2>/dev/null
@@ -74,7 +99,8 @@ done
 wait "$grabador"; while kill -0 "$grabador" 2>/dev/null; do wait "$grabador"; done
 trap - INT TERM
 
-# jack_rec sale por la señal sin cerrar la cabecera del WAV: se arreglan los dos tamaños (RIFF y data).
+# jack_rec sale por la señal sin cerrar la cabecera del WAV: se arreglan los dos tamaños (RIFF y data), si la
+# cabecera es la canónica de 44 bytes (la de pw-record ya sale cerrada).
 le32() { local n=$1; printf '%b' "$(printf '\\0%03o\\0%03o\\0%03o\\0%03o' $((n & 255)) $((n >> 8 & 255)) $((n >> 16 & 255)) $((n >> 24 & 255)))"; }
 [ -s "$fichero" ] || { echo "rec: no se ha grabado nada" >&2; exit 1; }
 if [ "$(dd if="$fichero" bs=1 skip=36 count=4 status=none)" = data ]; then

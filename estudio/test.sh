@@ -137,17 +137,29 @@ echo "test: el rack suena por MIDI desde SuperDirt (Carla, Surge XT y la mezcla)
 # .#rec: graba la salida del estudio (el limitador) en estéreo; nunca una entrada de captura (el micro), ni antes de
 # empezar ni si se la enchufan mientras graba.
 wav="$tmp/rec.wav"
+# Más de 10 s, con una nota cada 2: el final también tiene que sonar (antes, cables le quitaba el enlace al grabador
+# a los 2 s y el resto era silencio).
 setsid grabar "$wav" >"$tmp/rec.log" 2>&1 &
 g=$!
 sleep 1
-oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
-sleep 2.5
+for _ in 1 2 3 4 5 6; do
+  oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 0.5 cycle 0 delta 1.5 orbit 0 n 0
+  sleep 2
+done
 kill -INT -- "-$g"
 wait "$g"; rc=$?
-if [ "$rc" -eq 0 ] && grep -q "grabado en estéreo" "$tmp/rec.log" && sox "$wav" -n stat >/dev/null 2>&1; then
+final=$(sox "$wav" -n trim 9 3 stat 2>&1 | awk '/Maximum amplitude/ { print $3 }')
+if [ "$rc" -eq 0 ] && grep -q "grabado en estéreo" "$tmp/rec.log" && awk -v p="${final:-0}" 'BEGIN { exit !(p > 0.01) }'; then
   echo "test: rec graba la salida del estudio en estéreo ($(grep -o "L pico.*" "$tmp/rec.log"))"
+  echo "test: rec graba más de 10 s y suena también al final (pico $final entre 9 y 12 s)"
 else
-  echo "test: rec NO graba bien la salida del estudio (sale con $rc):"; cat "$tmp/rec.log"; exit 1
+  echo "test: rec NO graba bien la salida del estudio (sale con $rc; pico entre 9 y 12 s: ${final:-?}):"
+  cat "$tmp/rec.log"; exit 1
+fi
+if [ "$(printf 'X:playback_FL\nX:playback_LFE\nX:playback_FR\n' | rack estereo | paste -sd' ')" = "X:playback_FL X:playback_FR" ]; then
+  echo "test: la salida estéreo es FL y FR, nunca el LFE"
+else
+  echo "test: la salida estéreo no es FL y FR: $(printf 'X:playback_FL\nX:playback_LFE\nX:playback_FR\n' | rack estereo)"; exit 1
 fi
 ESTUDIO_REC_PUERTOS="system:capture_1,system:capture_2" timeout -s INT 6 grabar "$tmp/micro.wav" >"$tmp/rec2.log" 2>&1; rc=$?
 if [ "$rc" -eq 1 ] && grep -q "entrada de captura" "$tmp/rec2.log" && [ ! -e "$tmp/micro.wav" ]; then
