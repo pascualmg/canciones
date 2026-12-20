@@ -37,6 +37,7 @@ let espacio = stack [
       degradeBy 0.7 $ segment 8 (frigio 36 (irand 7)) # s "superpiano" # room 0.9 # size 0.9 # gain 0.5]
 
 -- CYBERPUNK: la calle (0-7), la maquina (8-15), el sistema cae (16-23)
+-- El riff sigue a la cadena de acordes (cadena + ...): sin eso chocaba a un semitono con el acorde y sonaba disonante.
 let cadena = "<0 0 1 -2>" :: Pattern Int
     cyberpunk = stack [
       s "909*4" # orbit 1 # gain 1.2 # shape 0.6 # crush 6,
@@ -46,8 +47,8 @@ let cadena = "<0 0 1 -2>" :: Pattern Int
       mask "<f!8 t!16>" $ s "~ sn ~ [sn ~ ~ sn:3]" # room 0.6 # size 0.8 # gain 1 # shape 0.5 # squiz 2,
       mask "<f!8 t!16>" $ sometimesBy 0.4 (# speed 0.5) $ s "~ ~ ~ ~ ~ ~ industrial:4 ~" # gain 0.8 # room 0.4,
       mask "<f!8 t!16>" $ frigio (-12) (cadena + "[0,2,4]") # s "colchon" # legato 1.05 # gain 0.8,
-      mask "<f!8 t!16>" $ frigio 0 "<[0 1 0 ~ 3 1 0 ~] [0 1 0 ~ 5 3 1 ~] [0 1 0 ~ 3 1 0 ~] [7 5 3 1 0 ~ -1 ~]>" # s "melodia" # legato 0.7 # gain 0.95,
-      mask "<f!16 t!8>" $ frigio 12 "<[0 1 0 ~ 3 1 0 ~] [0 1 0 ~ 5 3 1 ~] [0 1 0 ~ 3 1 0 ~] [7 5 3 1 0 ~ -1 ~]>" # s "melodia" # legato 0.5 # gain 0.7,
+      mask "<f!8 t!16>" $ frigio 0 (cadena + "<[0 1 0 ~ 2 1 0 ~] [0 1 0 ~ 4 2 1 ~] [0 1 0 ~ 2 1 0 ~] [7 4 2 1 0 ~ -1 ~]>") # s "melodia" # legato 0.7 # gain 0.95,
+      mask "<f!16 t!8>" $ frigio 12 (cadena + "<[0 1 0 ~ 2 1 0 ~] [0 1 0 ~ 4 2 1 ~] [0 1 0 ~ 2 1 0 ~] [7 4 2 1 0 ~ -1 ~]>") # s "melodia" # legato 0.5 # gain 0.7,
       mask "<f!16 t!8>" $ frigio 12 (cadena + "[0 2 4 7]*4") # s "arpegio" # sustain 0.08 # gain 0.65,
       mask "<f!8 t!16>" $ degradeBy 0.3 $ s "~ speakspell*2 ~ [~ speakspell]" # n (irand 12) # speed "<1 0.8 1.2 0.7>" # room 0.5 # crush 8 # gain 1,
       mask "<f!16 t!8>" $ s "diphone2*2" # n (irand 30) # vowel "<a o e u>" # room 0.9 # size 0.9 # legato 1 # gain 0.8]
