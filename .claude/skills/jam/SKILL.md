@@ -33,8 +33,9 @@ De «pides» a «suena» hay tres tramos. Medido el 20-dic, con el estudio en ma
 
 - Mandar el cambio (ssh + `nix run .#tocar`, con la conexión ssh ya abierta): unos 0,1 s.
 - Tidal y el rack: el cambio entra en el siguiente golpe del patrón; SuperDirt añade unos 0,2-0,3 s de colchón.
-- **Pensar y escribir el cambio: casi todo el tiempo.** Por eso: una sola orden por cambio (escribir, añadir a
-  `jam.tidal` y `tocar`, todo junto), sin comprobaciones de por medio, y la respuesta después.
+- **Pensar y escribir el cambio: casi todo el tiempo**, y así tiene que ser. Pascual: «el tiempo que necesites tú no
+  es negociable, para hacerlo bien de verdad». Se recorta la fontanería (una sola orden por cambio: escribir, añadir a
+  `jam.tidal` y `tocar`), nunca el pensar ni la comprobación de que suena bien.
 - Lo que obliga a reiniciar algo (sonidos nuevos en `instrumentos`) corta la música unos 20 s: avisa antes, y
   mejor ten los sonidos ya cargados antes de empezar.
 
