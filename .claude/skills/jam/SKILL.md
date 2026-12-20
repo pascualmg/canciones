@@ -75,3 +75,18 @@ p "colchon" $ escala 0 "<[0,2,4] [-2,0,2]>" # s "colchon" # legato 1
   y cómo fue cambiando) y sigue con /componer desde la fase 1 (esqueleto y secciones). El jam es el boceto; /componer
   la cierra.
 - «Para»: `nix run .#tocar -- --parar`.
+
+## Trozos: guardar lo que mola y mezclarlo en directo
+
+Cuando un trozo le gusta («esta ha salido de la ostia»), se guarda entero en `.data/trozos/<nombre>.tidal`, y así se
+puede volver a él, o saltar de uno a otro, sobre la marcha: `nix run .#tocar -- .data/trozos/<nombre>.tidal`.
+
+Cada trozo es **autónomo**, para que suene igual venga de donde venga:
+
+1. Primero silencia todas las capas conocidas: `mapM_ (\x -> p x silence) ["bombo","bajo",…]`. Así no se cuela
+   nada del trozo anterior.
+2. Lleva sus propios `setcps`, `let` (escala, acordes…) y `once` con los `progNum` de cada capa del rack.
+3. Pasa `nix run .#check -- .data/trozos/<nombre>.tidal` antes de darlo por guardado. El 20-dic, una capa del espacio
+   (`n (frigio …)`, que daba un error de tipos) no llegó a sonar, y nadie se dio cuenta hasta el check.
+
+Si un trozo merece ser canción, se copia a `tidal/` y entra en /componer.
