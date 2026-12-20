@@ -10,7 +10,7 @@
 #                               pausa), cada programa de los panes y de las apps sale del flake y las apps arrancan
 #                               (--version o --help, sin pantalla). Sale con 1 si algo falla
 #   ide herramientas [--comprobar]   las herramientas del estudio: de terminal y gráficas, de dónde salen y si arrancan
-#   ide pane NOMBRE [ARGS]      lo que corre cada pane (lo usa el layout)
+#   ide pane NOMBRE [ARGS]      lo que corre cada pane (lo usa el layout); ide abre APP, una app (la usa ide)
 #
 # Si «nix run .#dev» no está levantado, lo levanta en segundo plano (registro en .data/ide/dev.log). Dentro de zellij
 # abre una pestaña nueva; fuera, una sesión «estudio-<proyecto>» (o se engancha a ella si ya existe). Las apps
@@ -48,12 +48,13 @@ app_programa() {
     carla) echo carla-control ;;
   esac
 }
+# Con exec hasta el final: el PID que se guarda es el de la app (para no duplicarla y para poder cerrarla).
 app_abre() {
   case "$1" in
-    medidor) pw-jack ebumeter ;;
-    projectm) PULSE_SOURCE="$(pactl get-default-sink 2>/dev/null).monitor" projectMSDL ;;
-    carla) "$ESTUDIO_RACK_BIN" ver ;;
-    *) "$(app_programa "$1")" ;;
+    medidor) exec pw-jack ebumeter ;;
+    projectm) PULSE_SOURCE="$(pactl get-default-sink 2>/dev/null).monitor" exec projectMSDL ;;
+    carla) exec "$ESTUDIO_RACK_BIN" ver ;;
+    *) exec "$(app_programa "$1")" ;;
   esac
 }
 
@@ -166,6 +167,8 @@ levantado() { [ -S "$sock" ] && process-compose process list -U -u "$sock" >/dev
 case "${1:-}" in
   pane)
     shift; nombre=${1:-}; shift
+    # Si zellij arrancó desde algo sin terminal de verdad (TERM=dumb), el editor y el panel no se pintan.
+    case "${TERM:-dumb}" in dumb|"") export TERM=xterm-256color ;; esac
     case "$nombre" in
       agente)
         if [ -n "${1:-}" ]; then exec fish --no-config -c "$1"; fi
@@ -179,6 +182,7 @@ case "${1:-}" in
       cava) exec cava -p "$ESTUDIO_CAVA_CONF" ;;
       *) echo "ide: pane $nombre no existe" >&2; exit 2 ;;
     esac ;;
+  abre) app_abre "${2:-}" ;;
   herramientas)
     if [ "${2:-}" = --comprobar ]; then comprueba_herramientas; exit; fi
     echo "De terminal (también en los panes de nix run .#ide): $terminal"
@@ -238,9 +242,9 @@ for a in $elegidas; do
      grep -q "$(app_programa "$a")" "/proc/$pid/cmdline" 2>/dev/null; then
     echo "ide: $a ya está abierta (PID $pid)" >&2; continue
   fi
-  ( app_abre "$a" ) > "$datos/$a.log" 2>&1 < /dev/null &
+  # En su propia sesión (setsid): sobrevive a la terminal que lanzó ide.
+  setsid "$ESTUDIO_IDE_BIN" abre "$a" > "$datos/$a.log" 2>&1 < /dev/null &
   echo $! > "$pidf"
-  disown 2>/dev/null || true
   echo "ide: abro $a (registro en .data/ide/$a.log)" >&2
 done
 
