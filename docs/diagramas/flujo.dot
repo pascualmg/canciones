@@ -1,0 +1,15 @@
+// Componer una canción, de la idea al ogg.
+digraph flujo {
+  rankdir=TB; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ea", fontname="sans-serif", fontsize=11, color="#555555"];
+  edge [color="#555555", fontname="sans-serif", fontsize=9];
+  ide [label=".#ide\n(el estudio entero)"];
+  nueva [label=".#nueva -- nombre\n(la plantilla)"];
+  escribe [label="Historia, secciones\ny capas", fillcolor="#fde9c8"];
+  check [label=".#check\n(¿evalúa?)"];
+  toca [label="F5 o .#tocar\n(--desde N, --una-vez)"];
+  grabar [label=".#grabar\n(ogg masterizado)", fillcolor="#d9ead3"];
+  ide -> nueva -> escribe -> check -> toca;
+  toca -> escribe [label="retocar", style=dashed];
+  toca -> grabar;
+}

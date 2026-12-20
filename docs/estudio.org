@@ -1,0 +1,444 @@
+#+title: El estudio: música en código
+#+subtitle: SuperCollider, SuperDirt y Tidal, todo con Nix
+#+language: es
+#+options: toc:2 num:nil
+
+Esta es la documentación del estudio: qué es, cómo se empieza, por dónde va el sonido, todas las órdenes
+(=nix run .#X=) y los problemas típicos. Se lee en el navegador con =nix run .#docs=.
+
+* Qué es y para quién
+:PROPERTIES:
+:CUSTOM_ID: que-es
+:END:
+
+Un estudio de música que vive en un repositorio. Las canciones son texto (=tidal/*.tidal=, en TidalCycles) y todo
+lo que hace falta para que suenen (SuperCollider, SuperDirt, los sintetizadores, el editor, la mezcla) sale del
+=flake.nix=: el mismo estudio en cada ordenador, sin instalar nada a mano.
+
+Está pensado para dos que componen juntos:
+
+- *Una persona que no sabe solfeo.* Sabe lo que quiere oír («que entre el bombo en el compás 16», «más oscuro», «que
+  el violín resbale al final de la nota») y lo cuenta. Escucha, decide y graba.
+- *Un agente* (una IA en la terminal del estudio) que lo pasa a código: escribe la canción, la comprueba
+  (=nix run .#check=), la toca (=nix run .#tocar=) y la retoca. Nunca toca el teclado de la persona: manda las
+  órdenes al Tidal del estudio por un fichero.
+
+Cada canción empieza contando su historia en la cabecera; las secciones dicen en qué compás pasa cada cosa. Así la
+persona y el agente hablan de lo mismo («el compás 70, en el puente»), el pane del compás lo enseña mientras suena y
+=.#grabar= sabe dónde acaba.
+
+* Empezar en 5 minutos
+:PROPERTIES:
+:CUSTOM_ID: empezar
+:END:
+
+Hace falta Nix con flakes y un Linux con PipeWire (el de cualquier escritorio de hoy).
+
+1. *Levanta el estudio:* =nix run .#ide=. Abre zellij con la terminal (o el agente), el editor, el compás que
+   suena, el panel de procesos y el visualizador; y las ventanas del rack, los cables y el medidor. La primera vez
+   tarda: Nix baja todo.
+2. *Una canción nueva:* =nix run .#nueva -- mi-cancion= crea =tidal/mi-cancion.tidal= desde la plantilla: 32
+   compases en 4 secciones que ya suenan. Ábrela en el editor y cuenta tu historia en la cabecera.
+3. *Tócala:* en el editor, *F5* toca la canción entera, *F6* el bloque donde está el cursor y *F8* para. Sin editor:
+   =nix run .#tocar -- tidal/mi-cancion.tidal= (=--desde 16= para empezar en el compás 16, =--una-vez= para que
+   pare sola al final).
+4. *Compruébala:* =nix run .#check= dice si cada canción evalúa, sin sonar; si algo falla, la línea y el error.
+5. *Grábala:* =nix run .#grabar -- tidal/mi-cancion.tidal= la toca de punta a punta, para sola, la masteriza y
+   deja el ogg en =.data/grabar/mi-cancion.ogg=.
+
+#+attr_html: :alt De la idea al ogg: .#ide, .#nueva, la historia y las capas, .#check, F5 o .#tocar (y vuelta a retocar) y .#grabar
+[[file:diagramas/flujo.svg]]
+
+* Mapa del estudio
+:PROPERTIES:
+:CUSTOM_ID: mapa
+:END:
+
+Por dónde va el sonido, de lo que escribes a donde suena:
+
+#+attr_html: :alt Tu canción va a Tidal; Tidal, por OSC, a SuperDirt; SuperDirt manda MIDI a las capas de Surge XT y a las General MIDI, y sus muestras al EQ; las capas pasan por los compresores y la sala al EQ, y del EQ al limitador, que sale a los altavoces, a la grabación, al directo y a .#enviar
+[[file:diagramas/mapa.svg]]
+
+- *Tidal* convierte la canción en eventos, compás a compás (un ciclo de Tidal es un compás), y se los manda a
+  SuperDirt por OSC.
+- *SuperDirt* (en SuperCollider) toca las muestras (=s "bd"=, =s "hh"=, las de =samples/=) y los sintes de
+  SuperCollider, y manda por MIDI las notas de las capas: =s "arpegio"=, =s "bajo"=, =s "colchon"= y
+  =s "melodia"= van a Surge XT; las capas General MIDI (=s "guitarra"=…) van a FluidSynth.
+- *El rack* (Carla, sin ventana) tiene cuatro Surge XT, cada uno con su compresor (el bombo, la =orbit 1=, los
+  empuja por el sidechain), una sala, un EQ y un *limitador*. Los patches de cada capa, en el fichero
+  =instrumentos=; =# progNum N= cambia de patch desde Tidal.
+- *Del limitador sale todo*: los altavoces, la grabación (=.#rec= y =.#grabar=), el directo (=.#directo=) y el
+  envío a otro portátil (=.#enviar=). Nunca se graba ni se emite el micro ni el escritorio.
+
+Lo que el estudio guarda mientras trabaja (registros, el compás que suena, las grabaciones) va en =.data/=, fuera
+de git.
+
+* Referencia de las órdenes
+:PROPERTIES:
+:CUSTOM_ID: referencia
+:END:
+
+Todas se lanzan desde la raíz del repositorio con =nix run .#ORDEN= y, si llevan opciones, detrás de =--=
+(=nix run .#tocar -- tidal/x.tidal --una-vez=). Las variables =ESTUDIO_*= se ponen delante
+(=ESTUDIO_PLATO=b nix run .#ide=). Esta lista la vigila =checks.docs=: si el flake tiene una orden que no está
+aquí, o aquí hay una que ya no existe, =nix flake check= falla.
+
+Variables que valen para casi todas:
+
+| Variable | Qué hace |
+|---|---|
+| =ESTUDIO_PLATO= | =a= (por defecto) o =b=, =c=…: otro estudio a la vez en la misma máquina, con sus puertos (+100 por plato), su carpeta (=.data/plato-b/=) y sus nombres de JACK (=limitador-b=…). Ver [[#dos-platos][Dos platos]] |
+| =ESTUDIO_LINK= | =1=: Tidal comparte el tempo por Ableton Link con otros (otro plato, otra máquina en la red) |
+| =ESTUDIO_DATA= | La carpeta de datos (por defecto =.data/=, o la del plato) |
+| =ESTUDIO_AUDIO= | =pw-jack= (por defecto, el JACK de PipeWire) o =jack= (un JACK de verdad) |
+
+** =nix run .#ide=
+:PROPERTIES:
+:CUSTOM_ID: app-ide
+:END:
+
+El estudio entero. Si el panel (=.#dev=) no está levantado, lo levanta en segundo plano (salvo si ya hay otro
+estudio sonando). Abre zellij con el agente o la terminal, el editor, el compás, el panel y cava; y las apps
+gráficas (qpwgraph, el medidor EBU, projectM, audacity y Carla), cada una en su escritorio y sin duplicarlas.
+
+- Opciones: =[CANCIÓN]= (la que abre el editor), =--terminal= (solo zellij), =--sin X[,Y]= (sin esas apps:
+  =qpwgraph=, =medidor=, =projectm=, =muestras=, =carla=), =--solo-apps= (solo las ventanas), =--comprobar= (sin
+  abrir nada: todo existe y arranca).
+- Variables: =ESTUDIO_AGENTE= (lo que corre en el pane de la izquierda, por ejemplo un agente; por defecto, una
+  shell), =ESTUDIO_APPS_ESCRITORIO= (=N= o =no=: a qué escritorio van las ventanas).
+- Ejemplo: =ESTUDIO_AGENTE="mi-agente" nix run .#ide -- tidal/mi-cancion.tidal=
+
+** =nix run .#dev=
+:PROPERTIES:
+:CUSTOM_ID: app-dev
+:END:
+
+El estudio sin ventanas: un panel de procesos (process-compose) con =superdirt=, =tidal= (lee las órdenes de
+=.data/tidal.in=), =carla= (el rack), =gm= (FluidSynth) y =cables=. Lo usa =.#ide=; suelto, para un estudio por
+ssh o en una máquina sin pantalla. Sale con Ctrl+C.
+
+- Opciones: las de process-compose (=--dry-run= comprueba el panel sin arrancarlo).
+- Variables: las comunes (=ESTUDIO_PLATO=, =ESTUDIO_LINK=).
+- Ejemplo: =nix run .#dev=
+
+** =nix run .#herramientas=
+:PROPERTIES:
+:CUSTOM_ID: app-herramientas
+:END:
+
+Las herramientas del estudio, de terminal y gráficas (zellij, cava, pulsemixer, sox, qpwgraph, ebumeter,
+sonic-visualiser, projectM, audacity, samplv1, drumkv1, hydrogen, Carla): de dónde salen y si arrancan.
+
+- Opciones: =--comprobar= (las arranca sin pantalla y sale con 1 si alguna falla).
+- Ejemplo: =nix run .#herramientas -- --comprobar=
+
+** =nix run .#editor=
+:PROPERTIES:
+:CUSTOM_ID: app-editor
+:END:
+
+El editor: Spacemacs configurado en el repositorio (=estudio/spacemacs.d/=), con todo de Nix: no baja nada ni toca
+tu configuración. Pensado para quien no ha visto Emacs: *F5* toca la canción, *F6* el bloque, *F8* para, *F1*
+ayuda y =SPC m= el menú de la canción. La portada enseña las canciones del repositorio.
+
+- Opciones: =[CANCIÓN]=, =--comprobar= (arranca en seco y dice si falta algo).
+- Variables: =ESTUDIO_EVIL=0= (sin las teclas de vim; el menú, en =M-m=).
+- Ejemplo: =nix run .#editor -- tidal/mi-cancion.tidal=
+
+** =nix run .#editor-simple=
+:PROPERTIES:
+:CUSTOM_ID: app-editor-simple
+:END:
+
+El editor de repuesto: un Emacs más ligero, sin Spacemacs, con las mismas teclas de función (F5, F6, F8).
+
+- Opciones: =[CANCIÓN]=, =--comprobar=.
+- Ejemplo: =nix run .#editor-simple -- tidal/mi-cancion.tidal=
+
+** =nix run .#nueva=
+:PROPERTIES:
+:CUSTOM_ID: app-nueva
+:END:
+
+Una canción nueva desde la plantilla: la cabecera con la historia y las secciones, =setcps=, la función =seccion=
+(qué capa suena en qué compases), los patches de Surge a su sitio, la rueda de tono al centro y =resetCycles=.
+Pasa =.#check= tal cual. No pisa una que ya existe.
+
+- Opciones: =NOMBRE= (minúsculas, números y guiones).
+- Variables: =ESTUDIO_CANCIONES= (la carpeta; por defecto, =tidal=).
+- Ejemplo: =nix run .#nueva -- tormenta-de-verano=
+
+** =nix run .#check=
+:PROPERTIES:
+:CUSTOM_ID: app-check
+:END:
+
+Las canciones son los tests: cada =.tidal= que conoce git se evalúa en un Tidal sin sonido y se consultan 128
+compases de cada capa (así salen también los errores que Tidal solo ve al tocar). Antes, las muestras: cada carpeta
+de =samples/= tiene que tener su fila (origen, autor y licencia) en =samples/README.org=. También corre en
+=nix flake check=.
+
+- Opciones: =[CANCIÓN…]= (solo esas).
+- Ejemplo: =nix run .#check -- tidal/mi-cancion.tidal=
+
+** =nix run .#tocar=
+:PROPERTIES:
+:CUSTOM_ID: app-tocar
+:END:
+
+Manda la canción entera al Tidal del estudio, sentencia a sentencia, sin tocar el teclado de nadie (es lo que usa
+el agente).
+
+- Opciones: =CANCIÓN=, =--desde N= (empieza en el compás N: para retocar el 70 sin esperar), =--una-vez= (la toca
+  una vez y manda =hush= tras el último compás de la cabecera), =--parar= (=hush=).
+- Ejemplo: =nix run .#tocar -- tidal/mi-cancion.tidal --desde 16 --una-vez=
+
+** =nix run .#rack=
+:PROPERTIES:
+:CUSTOM_ID: app-rack
+:END:
+
+La ventana de Carla con el rack que está sonando.
+
+- Opciones: =--comprobar= (sin arrancar nada: cada capa con su patch, la lista de =progNum=, los plugins y los
+  cables; sale con 1 si falta algo), =--probar "Categoría/Patch"= (toca un arpegio y un acorde con ese patch de
+  Surge XT, aparte del rack; si no existe, dice los parecidos).
+- Ejemplo: =nix run .#rack -- --probar "Keys/DX EP"=
+
+** =nix run .#teclado=
+:PROPERTIES:
+:CUSTOM_ID: app-teclado
+:END:
+
+Tu teclado MIDI, enchufado solo a una capa de Surge XT. Al salir (Ctrl+C), quita su enlace y nada más; si el teclado
+se desenchufa y vuelve, lo enlaza otra vez.
+
+- Opciones: =[CAPA]= (por defecto, la primera de =instrumentos=).
+- Variables: =ESTUDIO_TECLADO= (un trozo del nombre, para elegir entre varios teclados).
+- Ejemplo: =nix run .#teclado -- melodia=
+
+** =nix run .#rec=
+:PROPERTIES:
+:CUSTOM_ID: app-rec
+:END:
+
+Graba lo que sale del limitador (o de SuperDirt, sin rack) en un wav estéreo de 24 bits, hasta Ctrl+C. Nunca graba
+el micro: si al grabador le llega otra cosa, para y borra el fichero.
+
+- Opciones: =FICHERO.wav=.
+- Variables: =ESTUDIO_REC_PUERTOS= (=izq,der=: grabar otros dos puertos), =ESTUDIO_REC_PISTAS=1= (además, una pista
+  por capa), =ESTUDIO_REC_VIGILA= (los segundos que vigila, 5).
+- Ejemplo: =nix run .#rec -- toma1.wav=
+
+** =nix run .#grabar=
+:PROPERTIES:
+:CUSTOM_ID: app-grabar
+:END:
+
+La canción de punta a punta, en un ogg masterizado: graba, la toca desde el compás 0, para sola tras el último
+compás de la cabecera (más la cola), quita el silencio del principio, la deja a -14 LUFS con el pico a -1 dBTP y dice
+cómo ha quedado (sonoridad, pico, L, R y L-R).
+
+- Opciones: =CANCIÓN=, =-o SALIDA.ogg=, =--cola SEGUNDOS= (4), =--pistas= (además, una pista por capa en
+  =.data/grabar/NOMBRE-pistas/=: ver [[#stems][Stems]]).
+- Variables: =ESTUDIO_GRABAR_ESPERA= (los segundos que espera a que suene algo, 30).
+- Ejemplo: =nix run .#grabar -- tidal/mi-cancion.tidal --pistas=
+
+** =nix run .#directo=
+:PROPERTIES:
+:CUSTOM_ID: app-directo
+:END:
+
+El directo en Twitch con el OBS del estudio: una pantalla propia con el editor, el visualizador y cava (nunca tu
+escritorio) y el audio solo del limitador (nunca el micro). El botón de emitir lo pulsas tú.
+
+- Opciones: =[CANCIÓN]=, =--ensayo= (graba en =video/= sin emitir), =--emitir= (empieza a emitir solo),
+  =--comprobar= (la escena y sus fuentes, sin abrir nada).
+- Variables: =ESTUDIO_DIRECTO_CALIDAD= (=720p=, =1080p= o =480p=), =ESTUDIO_TWITCH_CLAVE= (el fichero de la clave,
+  por defecto =~/.config/estudio/twitch-clave=, con permisos 0600), =ESTUDIO_TWITCH_SERVICIO= (el =service.json= de
+  tu OBS), =ESTUDIO_DIRECTO_CODIFICADOR=.
+- Ejemplo: =nix run .#directo -- --ensayo tidal/mi-cancion.tidal=
+
+** =nix run .#enviar=
+:PROPERTIES:
+:CUSTOM_ID: app-enviar
+:END:
+
+Manda la salida del estudio (solo el limitador) a otro portátil de la red privada, por ROC (PipeWire). Si alguien le
+enchufa otra cosa (un micro), la desenchufa.
+
+- Opciones: =IP= (la del portátil que recibe; solo IP privadas).
+- Variables: =ESTUDIO_PUERTO_RED= (el puerto, 10001 en el plato a).
+- Ejemplo: =nix run .#enviar -- IP-DEL-OTRO= (la que da =ip -br addr= en el portátil que recibe)
+
+** =nix run .#recibir=
+:PROPERTIES:
+:CUSTOM_ID: app-recibir
+:END:
+
+Recibe lo que manda otro portátil con =.#enviar= y lo pone en tus altavoces (o en la mesa).
+
+- Opciones: =IP= (la tuya, la que escucha), =--sin-conectar= (no lo lleva a los altavoces: para la mesa).
+- Variables: =ESTUDIO_RED_LATENCIA= (ms, 200).
+- Ejemplo: =nix run .#recibir -- TU-IP= (la tuya en la red de casa o la VPN, de =ip -br addr=)
+
+** =nix run .#mesa=
+:PROPERTIES:
+:CUSTOM_ID: app-mesa
+:END:
+
+El crossfader de dos platos: el estudio de aquí (A) y el que llega por la red (B). Teclas: ← y → mueven el fader,
+=a= y =b= lo llevan a un lado, 1-9 a una posición, =q= sale. Al salir, todo vuelve a ir directo a los altavoces.
+
+- Opciones: =--midi [PUERTO]= (un mando MIDI: el CC 1 mueve el fader).
+- Variables: =ESTUDIO_MESA_A=, =ESTUDIO_MESA_B= (otros puertos para cada plato), =ESTUDIO_MESA_CC= (otro CC).
+- Ejemplo: =nix run .#mesa -- --midi=
+
+** =nix run .#strudel-url=
+:PROPERTIES:
+:CUSTOM_ID: app-strudel-url
+:END:
+
+El enlace de Strudel (el Tidal del navegador) con el código de un =.js= dentro, para compartirlo. No sube nada: el
+código va entero en el enlace.
+
+- Opciones: =FICHERO.js=.
+- Variables: =ESTUDIO_STRUDEL_URL= (otra web de Strudel).
+- Ejemplo: =nix run .#strudel-url -- strudel/01-primera.js=
+
+** =nix run .#test=
+:PROPERTIES:
+:CUSTOM_ID: app-test
+:END:
+
+La prueba del estudio entero sin sonar: un JACK y PipeWire de mentira (sin tarjeta), SuperDirt, el rack, las capas,
+la grabación, los dos platos, Link, la red, la mesa y =.#rack --probar=. Tarda unos minutos.
+
+- Ejemplo: =nix run .#test=
+
+** =nix run .#docs=
+:PROPERTIES:
+:CUSTOM_ID: app-docs
+:END:
+
+Esta documentación, en HTML con sus diagramas, en =.data/docs/index.html=, y la abre en el navegador.
+
+- Opciones: =--servir [PUERTO]= (la sirve en =http://127.0.0.1:PUERTO/=, 8077 por defecto, en vez de abrirla),
+  =--sin-abrir= (solo la genera y dice dónde).
+- Ejemplo: =nix run .#docs -- --servir=
+
+* Recetas
+:PROPERTIES:
+:CUSTOM_ID: recetas
+:END:
+
+** Componer una canción
+:PROPERTIES:
+:CUSTOM_ID: componer
+:END:
+
+1. =nix run .#nueva -- nombre= y cuenta la historia en la cabecera: qué pasa en cada sección.
+2. Pon las secciones en la cabecera (=--  0-7    INTRO: …=) y el total (=-- 32 compases=): las leen el pane del
+   compás, =.#tocar --una-vez= y =.#grabar=.
+3. Cada capa, con su máscara de compases: =d2 $ seccion "<f!8 t!16 f!8>" $ s "bd*4"= suena del 8 al 23.
+4. =nix run .#check= después de cada cambio; F5 para oírla; =nix run .#tocar -- X --desde 24 --una-vez= para
+   escuchar solo el final.
+5. ¿Un sonido nuevo? =nix run .#rack -- --probar "Pads/Ghost Pad"= y, si gusta, a =instrumentos= como =patch=
+   (y en la canción, =# progNum N=).
+
+** Publicar una sesión
+:PROPERTIES:
+:CUSTOM_ID: publicar
+:END:
+
+1. =nix run .#grabar -- tidal/x.tidal= deja =.data/grabar/x.ogg= masterizado (-14 LUFS, -1 dBTP), que es lo que
+   piden las plataformas.
+2. Mira lo que dice al final: si la sonoridad o el pico no llegan, sale con 1 y avisa («revisa la mezcla»).
+3. El ogg y la canción van juntos: el =.tidal= es la partitura; quien tenga el repositorio la puede volver a tocar.
+
+** Directo en Twitch
+:PROPERTIES:
+:CUSTOM_ID: directo
+:END:
+
+1. Guarda la clave en =~/.config/estudio/twitch-clave= (una línea, =chmod 600=). Nunca en el repositorio.
+2. =nix run .#ide= y, con el estudio sonando, =nix run .#directo -- --ensayo tidal/x.tidal=: graba en =video/= sin
+   emitir. Míralo.
+3. =nix run .#directo -- tidal/x.tidal= y pulsa «Iniciar transmisión» en OBS. Lo que se ve es la pantalla del
+   directo (editor, visualizador y cava), no tu escritorio; lo que se oye, solo el limitador.
+
+** Dos platos: enviar, recibir y mesa
+:PROPERTIES:
+:CUSTOM_ID: dos-platos
+:END:
+
+Dos personas, cada una con su portátil y su estudio, en la misma red; o dos estudios en el mismo portátil
+(=ESTUDIO_PLATO=b=).
+
+#+attr_html: :alt El portátil B manda su limitador con .#enviar; el A lo recibe con .#recibir y la mesa mezcla ese plato B con su propio limitador, el plato A, hacia los altavoces
+[[file:diagramas/platos.svg]]
+
+1. En los dos: =ESTUDIO_LINK=1 nix run .#ide= (el tempo, compartido).
+2. En el portátil B: =nix run .#enviar -- IP-de-A=.
+3. En el portátil A: =nix run .#recibir -- IP-de-A --sin-conectar= y =nix run .#mesa= (o =-- --midi= con un mando).
+4. Con ← y → (o el mando) pasas de un plato a otro. =q= y todo vuelve a su sitio.
+
+** Stems: una pista por capa
+:PROPERTIES:
+:CUSTOM_ID: stems
+:END:
+
+=nix run .#grabar -- tidal/x.tidal --pistas= deja, además del ogg, =.data/grabar/x-pistas/= con un wav por capa:
+=arpegio=, =bajo=, =colchon=, =melodia= (cada Surge tras su compresor), =gm=, =sala=, =bombo= (la =orbit 1=) y
+=superdirt= (el resto). Se graban a la vez que la salida y empiezan en el mismo instante; van sin masterizar y antes
+del EQ y el limitador (sumadas no dan la salida exacta). Para remezclar en otro programa.
+
+** Strudel
+:PROPERTIES:
+:CUSTOM_ID: strudel
+:END:
+
+Strudel es Tidal en el navegador (JavaScript). Las piezas de =strudel/*.js= se comparten con un enlace:
+=nix run .#strudel-url -- strudel/x.js= da la dirección de strudel.cc con el código dentro; quien la abra la oye y la
+puede cambiar, sin instalar nada.
+
+* Problemas típicos
+:PROPERTIES:
+:CUSTOM_ID: problemas
+:END:
+
+- *No suena nada.* ¿Está el estudio levantado (=nix run .#ide=, o el panel de =.#dev=)? El pane del compás dice
+  si suena algo. =nix run .#rack -- --comprobar= dice si falta un plugin o un patch.
+- *=.#ide= dice que ya hay un estudio en marcha.* Hay otro SuperDirt en el mismo puerto (o un rack en el grafo):
+  ciérralo, o levanta otro plato con =ESTUDIO_PLATO=b=.
+- *=.#check= falla con «Syntax error in sequence».* Un patrón de mini-notación mal escrito: el error dice la línea.
+  Un nombre que Tidal toma por patrón suele pedir su tipo (=(m :: Pattern Bool)=).
+- *Una capa de Surge suena con otro patch.* La canción de antes lo cambió: pon los programas al principio (la
+  plantilla de =.#nueva= ya lo hace) o =# progNum N=.
+- *Una nota se queda desafinada.* La rueda de tono (=bend=) quedó movida: =# midicmd "bend" # midibend 8192= la
+  centra (la plantilla lo hace al empezar).
+- *=.#grabar= no para.* La cabecera no dice cuántos compases tiene: pon =-- N compases= o las secciones.
+- *Se oye con cortes.* Para tocar en directo, baja el tamaño del bloque de audio:
+  =pw-metadata -n settings 0 clock.force-quantum 256=, y al acabar, =... clock.force-quantum 0=.
+- *Una carpeta de =samples/= hace fallar =.#check=.* Le falta su fila (origen, autor y licencia) en
+  =samples/README.org=, o la tabla habla de una carpeta que no está.
+- *El directo no coge la clave.* Mira los permisos del fichero (0600) y =nix run .#directo -- --comprobar=: dice el
+  servicio que tendría OBS, sin enseñar la clave.
+- *Dos estudios a la vez se pisan.* Cada uno con su =ESTUDIO_PLATO= (=a=, =b=): cambian los puertos, la carpeta
+  de datos y los nombres de JACK.
+
+* Lo que no se ha probado con hardware de verdad
+:PROPERTIES:
+:CUSTOM_ID: sin-probar
+:END:
+
+Todo lo de arriba tiene prueba (=nix run .#test= y =nix flake check=), pero con un JACK y un PipeWire de mentira,
+sin tarjeta de sonido. Queda por probar con aparatos de verdad:
+
+- =.#enviar= y =.#recibir= entre dos portátiles reales por la red.
+- =.#mesa= con un mando MIDI físico (se probó con mensajes MIDI de mentira).
+- =.#teclado= con un teclado físico (se probó con listas de puertos de mentira).
+- Dos platos a la vez sobre el PipeWire de un escritorio (se probó con un JACK de mentira).
+- =.#rack --probar= por unos altavoces de verdad.
+- =.#grabar --pistas= con el grabador de PipeWire (se probó con el de JACK).
+- Ableton Link entre dos máquinas (se probó entre dos Tidal en la misma).

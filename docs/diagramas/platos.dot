@@ -1,0 +1,26 @@
+// Dos platos: el estudio de aquí y el que llega de otro portátil por la red, mezclados con la mesa.
+digraph platos {
+  rankdir=LR; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ea", fontname="sans-serif", fontsize=11, color="#555555"];
+  edge [color="#555555", fontname="sans-serif", fontsize=9];
+  subgraph cluster_b {
+    label="Portátil B"; fontname="sans-serif"; style="rounded,dashed"; color="#999999";
+    estudio_b [label="Su estudio\n(.#ide)"];
+    lim_b [label="Su limitador", fillcolor="#d9ead3"];
+    enviar [label=".#enviar -- IP-de-A"];
+  }
+  subgraph cluster_a {
+    label="Portátil A"; fontname="sans-serif"; style="rounded,dashed"; color="#999999";
+    estudio_a [label="Tu estudio\n(.#ide)"];
+    lim_a [label="Tu limitador", fillcolor="#d9ead3"];
+    recibir [label=".#recibir -- IP-de-A"];
+    mesa [label=".#mesa\n(fader: ← →, a, b, o un mando MIDI)", fillcolor="#fde9c8"];
+    altavoces [label="Altavoces", fillcolor="#e1e8f5"];
+  }
+  estudio_b -> lim_b -> enviar;
+  enviar -> recibir [label="red privada\n(ROC, ~200 ms)"];
+  estudio_a -> lim_a;
+  lim_a -> mesa [label="plato A"];
+  recibir -> mesa [label="plato B"];
+  mesa -> altavoces;
+}

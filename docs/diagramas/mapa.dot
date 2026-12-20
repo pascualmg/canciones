@@ -1,0 +1,35 @@
+// El camino del sonido en el estudio: de lo que escribes a donde suena.
+digraph mapa {
+  rankdir=TB; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ea", fontname="sans-serif", fontsize=11, color="#555555"];
+  edge [color="#555555", fontname="sans-serif", fontsize=9];
+
+  cancion [label="Tu canción\n(tidal/x.tidal)", fillcolor="#fde9c8"];
+  tidal [label="Tidal\n(el patrón, compás a compás)"];
+  superdirt [label="SuperDirt\n(SuperCollider)"];
+  subgraph cluster_rack {
+    label="El rack (Carla)"; fontname="sans-serif"; fontsize=11; style="rounded,dashed"; color="#999999";
+    surge [label="4 capas de Surge XT\narpegio · bajo · colchon · melodia"];
+    comp [label="Compresores\n(el bombo los empuja)"];
+    gm [label="Capas General MIDI\n(FluidSynth: guitarras…)"];
+    sala [label="Sala\n(reverb)"];
+    eq [label="EQ"];
+    lim [label="Limitador", fillcolor="#d9ead3"];
+  }
+  altavoces [label="Altavoces", fillcolor="#e1e8f5"];
+  rec [label=".#rec / .#grabar\n(wav, ogg, pistas)", fillcolor="#e1e8f5"];
+  directo [label=".#directo\n(OBS → Twitch)", fillcolor="#e1e8f5"];
+  enviar [label=".#enviar\n(a otro portátil)", fillcolor="#e1e8f5"];
+
+  cancion -> tidal [label=".#tocar o F5"];
+  tidal -> superdirt [label="OSC"];
+  superdirt -> surge [label="MIDI"];
+  superdirt -> gm [label="MIDI"];
+  superdirt -> eq [label="muestras\n(bd, hh…)"];
+  superdirt -> comp [label="bombo\n(orbit 1)", style=dashed];
+  surge -> comp -> eq;
+  comp -> sala -> eq;
+  gm -> eq; gm -> sala;
+  eq -> lim;
+  lim -> altavoces; lim -> rec; lim -> directo; lim -> enviar;
+}

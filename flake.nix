@@ -261,6 +261,18 @@
         teclado = guion "teclado" ./estudio/teclado.sh [ pkgs.pipewire pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk ] {
           ESTUDIO_INSTRUMENTOS = ./estudio/instrumentos;
         };
+        # La documentación (docs/): los diagramas, de su fuente en Graphviz (docs/diagramas/*.dot) a SVG, y
+        # docs/estudio.org a HTML con un Emacs en batch (-Q: sin la configuración de nadie). Un enlace roto la para.
+        docsHtml = pkgs.runCommand "estudio-docs" { nativeBuildInputs = [ pkgs.graphviz pkgs.emacs-nox ]; } ''
+          export HOME=$TMPDIR FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
+          cp -r ${./docs} docs && chmod -R u+w docs && cd docs
+          for d in diagramas/*.dot; do dot -Tsvg "$d" -o "''${d%.dot}.svg"; done
+          emacs -Q --batch -l ${./estudio/docs-exportar.el}
+          mkdir -p $out/diagramas
+          cp index.html $out/ && cp diagramas/*.svg $out/diagramas/
+        '';
+        # .#docs: la documentación en el navegador (o servida en local con --servir).
+        docs = guion "docs" ./estudio/docs.sh [ pkgs.xdg-utils pkgs.darkhttpd ] { ESTUDIO_DOCS_HTML = docsHtml; };
         # .#strudel-url FICHERO.js: el enlace de Strudel con el código dentro (base64 y encodeURIComponent).
         strudelUrl = guion "strudel-url" ./estudio/strudel-url.sh [ pkgs.coreutils pkgs.gnused ] { };
         # .#nueva NOMBRE: una canción desde la plantilla (cabecera, setcps, seccion, programas y bends, resetCycles).
@@ -433,6 +445,8 @@
           strudel-url = enLaRaiz pkgs "strudel-url" ''exec ${e.strudelUrl}/bin/strudel-url "$@"'';
           # Un teclado MIDI, solo a una capa (Ctrl+C lo suelta).
           teclado = enLaRaiz pkgs "teclado" ''exec ${e.teclado}/bin/teclado "$@"'';
+          # Esta documentación, en HTML con sus diagramas (docs/).
+          docs = enLaRaiz pkgs "docs" ''exec ${e.docs}/bin/docs "$@"'';
           check = enLaRaiz pkgs "check" ''exec ${e.comprobar}/bin/comprobar "$@"'';
           test = enLaRaiz pkgs "test" ''exec ${e.prueba}/bin/prueba "$@"'';
           editor = { type = "app"; program = "${e.editor}/bin/editor"; };
@@ -447,12 +461,22 @@
 
       packages = paraCada (pkgs:
         let e = estudio pkgs; in {
-          inherit (e) superdirtArranque comprobar editor editorSimple piano rack ide estudioDev;
+          inherit (e) superdirtArranque comprobar editor editorSimple piano rack ide estudioDev docsHtml;
           default = e.superdirtArranque;
         });
 
       checks = paraCada (pkgs:
         let e = estudio pkgs; in {
+          # La documentación al día con el flake: cada app (de una sola fuente, attrNames de las apps) tiene su
+          # entrada en la referencia y ninguna sobra; los enlaces internos y los diagramas existen; y el HTML sale.
+          docs = pkgs.runCommand "docs" { } ''
+            ${pkgs.bash}/bin/bash ${./estudio/docs-comprobar.sh} ${./docs} ${lib.escapeShellArgs (builtins.attrNames self.apps.${pkgs.stdenv.hostPlatform.system})}
+            for f in index.html diagramas/mapa.svg diagramas/platos.svg diagramas/flujo.svg; do
+              [ -s ${e.docsHtml}/$f ] || { echo "docs: el HTML no trae $f"; exit 1; }
+            done
+            ${pkgs.gnugrep}/bin/grep -q 'src="diagramas/mapa.svg"' ${e.docsHtml}/index.html || { echo "docs: el HTML no enseña el mapa"; exit 1; }
+            touch $out
+          '';
           # La plantilla de .#nueva pasa .#check tal cual, con la cabecera que leen el compás y .#grabar.
           nueva = pkgs.runCommand "nueva" { } ''
             export HOME=$TMPDIR
