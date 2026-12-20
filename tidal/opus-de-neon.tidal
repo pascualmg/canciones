@@ -49,6 +49,15 @@ let menor = [0,2,3,5,7,8,10]
                 | c < 112 = 8000
                 | otherwise = max 300 (8000 - (c - 112) / 16 * 7700)
               where c = fromRational t :: Double
+    -- el arco del violin: 8192 es el tono justo; cada dos compases entra un poco por debajo («n»), vibra («iiii»)
+    -- y al final resbala hacia abajo («au»); en el «tus tus tus» (78-79), recto
+    arco = sig a :: Pattern Double
+      where a t | c >= 78 = 8192
+                | x < 0.12 = 6500 + x / 0.12 * 1692
+                | x < 1.3 = 8192 + 450 * sin (2 * pi * 5.5 * c)
+                | otherwise = max 0 (8192 - (x - 1.3) / 0.6 * 8192)
+              where c = fromRational t :: Double
+                    x = c - 2 * fromIntegral (floor (c / 2) :: Int)
     neon = s "arpegio" # sustain 0.16
     -- el filtro, en Surge, por la rueda de modulacion (CC 1), de 0 a 127
     rueda = (\f -> (f - 300) / 7700 * 127) <$> filtro
@@ -90,6 +99,16 @@ p "redoble" $ seccion "<f!72 t!8 f!48>" $ s "sd*<4 4 8 8 16 16 32 32>" # gain (s
 p "ruido" $ seccion "<f!72 t!8 f!48>" $ s "superstatic*16" # lpf (slow 8 $ range 300 9000 saw) # sustain 0.05 # gain (slow 8 $ range 0.4 1 saw)
 
 -- LA EXPLOSION (80 y 96): platillo y un golpe grave
+-- EL VIOLIN ELECTRICO DE LA SUBIDA (72-79): tres «niiiiau» (notas largas que acaban resbalando hacia abajo)
+-- y un «tus tus tus» antes del estallido. Lo toca la capa melodia, que en la subida esta libre, con el patch
+-- Leads/Violini Solo (progNum 10); en el 80 vuelve a su patch (3). El resbalon, con la rueda de tono (bend).
+p "violin-programa" $ seccion "<f!72 t f!7 t f!47>" $ s "melodia" # midicmd "program"
+  # progNum (sig (\t -> if t < 76 then 10 else 3))
+p "violin" $ seccion "<f!72 t!8 f!48>" $ (1/16) ~> (slow 2 $ gradoB 12 "<7 9 11 [~ ~ ~ ~ 7 ~ 7 ~ 7 ~ ~ ~ 9 9 11 11]>")
+  # s "melodia" # legato 0.95 # gain 1.1
+p "violin-arco" $ seccion "<f!72 t!8 f!48>" $ segment 64 $ s "melodia" # midicmd "bend" # midibend arco
+
+-- EL ESTALLIDO
 p "golpe" $ seccion "<f!80 t f!15 t f!31>" $ stack [s "808cy" # gain 1, s "808bd:3" # speed 0.7 # lpf 300 # gain 1.2]
 
 -- LAS CHISPAS DE NEON (96-111)
