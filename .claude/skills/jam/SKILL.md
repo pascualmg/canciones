@@ -27,6 +27,17 @@ cierra con /componer.
 5. **Si da error, arréglalo en silencio** y vuelve a mandarlo. El bucle que ya sonaba sigue sonando mientras tanto.
 6. **Nada de grabar ni publicar** en el jam. Eso es /componer.
 
+## La latencia (lo que se mide en el jam)
+
+De «pides» a «suena» hay tres tramos. Medido el 20-dic, con el estudio en macuto y el agente en aurin:
+
+- Mandar el cambio (ssh + `nix run .#tocar`, con la conexión ssh ya abierta): unos 0,1 s.
+- Tidal y el rack: el cambio entra en el siguiente golpe del patrón; SuperDirt añade unos 0,2-0,3 s de colchón.
+- **Pensar y escribir el cambio: casi todo el tiempo.** Por eso: una sola orden por cambio (escribir, añadir a
+  `jam.tidal` y `tocar`, todo junto), sin comprobaciones de por medio, y la respuesta después.
+- Lo que obliga a reiniciar algo (sonidos nuevos en `instrumentos`) corta la música unos 20 s: avisa antes, y
+  mejor ten los sonidos ya cargados antes de empezar.
+
 ## Cómo se manda
 
 El estudio tiene que estar levantado (`nix run .#dev`; sin terminal, `nix run .#dev -- -t=false`). Tidal lee
