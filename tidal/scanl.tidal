@@ -1,0 +1,70 @@
+-- SCANL: una canción que se pliega. 122 BPM, Fa menor. Compuesta por Cecilio con carta libre, 20-dic-2026.
+--
+-- La forma es una función: las capas entran de una en una (como un scanl que va acumulando) y luego se van en
+-- OTRO orden. La última que queda es la primera que sonó: el motivo vuelve solo, igual pero no igual, porque ya
+-- lo has oído con todo lo demás encima.
+--
+--   subida  = [take k capas | k <- [1 .. 8]]      8 secciones: 1 capa, 2 capas... las 8
+--   cima    = [capas]                             8 compases más con todo
+--   bajada  = [quita (take k salida) capas | ...] 7 secciones: se van el pulso, los charles, la textura...
+--
+-- Cada sección dura 8 compases (la progresión entera): 16 secciones, 128 compases, unos 4 min 12 s.
+--
+-- El ADN viene de una lista de Spotify, «Como Opus: melodías que crecen» (Nils Frahm, Kiasmos, Jon Hopkins,
+-- Eric Prydz, Stephan Bodzin, Moderat, Max Cooper... y al final Glass, Reich y Riley). Sin copiar nada de nadie,
+-- me llevo sus rasgos:
+--   - una idea corta que se repite (ostinato) y crece por capas      -> el motivo y la forma scanl
+--   - 120-126 BPM, tonalidad menor, frases de 8 compases              -> 122 BPM, Fa menor, secciones de 8
+--   - pedal en el bajo y un pulso a negras que no para                -> bajo y pulso
+--   - el desfase de Reich y Riley: la misma figura contra sí misma    -> la capa «fase»: el motivo, una octava
+--                                                                        arriba, se retrasa una semicorchea
+--                                                                        cada sección
+--   - el piano de Frahm y de Glass                                    -> la fase va en piano
+
+hush
+
+setcps (122/60/4)
+
+-- Programas de Surge: arpegio = EP 1 (el motivo), bajo = Lord Sawtooth, colchon = Computers In Space,
+-- melodia = VHS Soundtrack.
+once $ stack [s "arpegio" # midicmd "program" # progNum 4, s "bajo" # midicmd "program" # progNum 1,
+              s "colchon" # midicmd "program" # progNum 2, s "melodia" # midicmd "program" # progNum 7]
+
+let total = 128 :: Int
+    tramo a b = cat [pure (i >= a && i < b) | i <- [0 .. total - 1]] :: Pattern Bool
+    toca t = stack (map snd t)
+    en a b t = mask (tramo a b) (rotR (fromIntegral a) (toca t))
+    -- con firma: sin ella, por OverloadedStrings, los nombres se toman por patrones (ver AGENTS.md)
+    quita :: [String] -> [(String, ControlPattern)] -> [(String, ControlPattern)]
+    quita ns t = [c | c <- t, fst c `notElem` ns]
+    -- Fa menor (n 0 es Do, +5 lleva a Fa); la progresión i - VI - III - VII, dos compases cada acorde
+    fm o p = n (toScale [0,2,3,5,7,8,10] p + o + 5)
+    prog = slow 2 "<0 -2 2 -1>" :: Pattern Int
+
+-- Las capas, en el orden en que entran
+let capas = [
+      ("motivo",  fm 12 (prog + "<[0 2 4 7 4 2 0 2] [0 2 4 7 9 7 4 2]>") # s "arpegio" # sustain 0.2 # gain 0.75
+                    # pan (slow 3 $ range 0.3 0.7 sine) # room 0.3),
+      ("colchon", fm 0 (prog + "[0,2,4]") # s "colchon" # legato 1.05 # gain 0.7),
+      ("bajo",    fm (-24) (prog + "0 ~ ~ 0 ~ ~ 0 ~") # s "bajo" # legato 0.5 # gain 0.95),
+      ("pulso",   stack [s "bd*4" # orbit 1 # gain 1.1 # shape 0.2 # lpf 3000,
+                         s "~ ~ ~ ~ cp ~ ~ ~" # room 0.5 # size 0.8 # gain 0.75]),
+      ("fase",    ((slow 8 "<0 1 2 3 4 5 6 7>" / 16) ~>) $ fm 24 (prog + "<[0 2 4 7 4 2 0 2] [0 2 4 7 9 7 4 2]>")
+                    # s "superpiano" # sustain 0.4 # gain 0.55 # lpf 4000 # room 0.5 # size 0.8 # pan 0.7),
+      ("charles", stack [s "~ hh ~ hh ~ hh ~ [hh hh]" # gain 0.7 # pan 0.6,
+                         degradeBy 0.5 $ s "hh*16" # gain 0.45 # hpf 8000 # pan 0.35]),
+      ("melodia", fm 12 "<[4 ~ ~ 2 ~ ~ 0 ~] [~ ~ 2 ~ 4 ~ 5 4] [4 ~ ~ 2 ~ ~ 0 ~] [~ ~ -1 ~ 0 ~ ~ ~]>"
+                    # s "melodia" # legato 0.9 # gain 0.8 # room 0.45 # size 0.7),
+      ("textura", stack [s "hh*16" # hpf 9500 # gain (slow 4 $ range 0.15 0.4 perlin) # pan rand,
+                         sometimesBy 0.3 (# speed 0.5) $ s "~ ~ ~ ~ ~ ~ ~ glitch:2" # gain 0.6 # room 0.6])]
+
+-- La forma
+let salida = ["pulso", "charles", "textura", "melodia", "bajo", "colchon", "fase"]
+    subida = [take k capas | k <- [1 .. length capas]]
+    cima = [capas]
+    bajada = [quita (take k salida) capas | k <- [1 .. length salida]]
+    secciones = subida ++ cima ++ bajada
+
+p "scanl" $ stack [en (8 * i) (8 * i + 8) s | (i, s) <- zip [0 ..] secciones]
+
+resetCycles
