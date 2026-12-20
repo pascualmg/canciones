@@ -37,7 +37,7 @@ hay que mandarle ficheros por Telegram. El post lo escribe Cecilio, con su voz: 
    - Saca el enlace con `nix run .#strudel-url -- strudel/X.js` y, en el post, una sección «Tócala en el navegador»
      con el enlace, una nota de que es una versión aproximada sin el rack y el código JS en un bloque.
    - Tropiezos de Strudel ya pisados:
-     - **Las comillas dobles son patrones** (mini-notación), y las comillas invertivas también. El texto normal de
+     - **Las comillas dobles son patrones** (mini-notación), y las comillas invertidas también. El texto normal de
        JavaScript (nombres de capas, raíces de escala que se concatenan) va entre comillas simples. Una máscara
        construida con código se pasa por `mini('<…>')`, o no corta nada.
      - **`.add` se queda con el ritmo de la izquierda** (al revés que el `+` de Tidal, que toma el de los dos):
