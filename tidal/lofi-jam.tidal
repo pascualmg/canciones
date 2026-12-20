@@ -1,0 +1,66 @@
+-- LOFI JAM: algo lofi chill para una jam con Pascual. 78 BPM, Do mayor / La menor. Cecilio, 20-dic-2026.
+-- 64 compases
+--
+-- Lofi hip hop: batería con swing y apagada (como sampleada de un vinilo), acordes de piano eléctrico con
+-- novenas y séptimas (los del jazz), un bajo que casi no se mueve y un crujido de disco de fondo.
+-- La progresión es la de toda la vida del jazz: ii - V - I - vi (Rem9, Sol13, Domaj9, Lam7), un compás cada uno.
+--
+--   0-7    INTRO: solo el piano eléctrico y el crujido, como si alguien pusiera el disco
+--   8-23   ENTRA EL RITMO: bombo, caja con eco y charles con swing; el bajo
+--   24-39  LA MELODÍA: una frase corta y perezosa, con huecos
+--   40-47  RESPIRO: se va la batería; el piano y la melodía solos, más lejos
+--   48-63  TODO: vuelve el ritmo, y un piano de juguete arriba contesta a la melodía
+
+hush
+
+setcps (78/60/4)
+
+-- Sin Surge: piano apagado (superpiano con filtro) y guitarra muteada (General MIDI), que es lo que suena a lofi.
+
+let total = 64 :: Int
+    tramo a b = cat [pure (i >= a && i < b) | i <- [0 .. total - 1]] :: Pattern Bool
+    seccion = mask
+    con ts = cat [pure (any (\(a, b) -> i >= a && i < b) ts) | i <- [0 .. total - 1]] :: Pattern Bool
+    -- ii - V - I - vi en Do: Rem9, Sol13, Domaj9, Lam7(9); voces juntas, alrededor del Do central
+    acordes = "<[-10,-7,-3,0,4] [-7,-5,-1,4,9] [-12,-8,-5,-1,2] [-15,-5,-1,0,4]>" :: Pattern Note
+    raices = "<-34 -29 -36 -27>" :: Pattern Note
+    -- el swing: las semicorcheas de contratiempo llegan un pelín tarde
+    swing = swingBy (1/24) 8
+
+-- El piano eléctrico: el acorde en la 1 y un empujón antes del 3, rasgueado (cada nota un pelín después que
+-- la anterior, como una mano que no es una máquina)
+d1 $ seccion (tramo 0 64) $ swing $ rolledBy 0.12 $ struct "t ~ ~ [~ t] ~ ~ ~ [~ t?]" $ n acordes
+   # s "superpiano" # sustain 2 # velocity 0.5 # gain 0.8 # lpf 1400 # room 0.35 # size 0.7
+
+-- El crujido del vinilo: fuera (sonaba estridente)
+d2 $ silence
+
+-- El colchón: fuera (el pad de Surge chirriaba)
+d3 $ silence
+
+-- Bombo: de boom bap, perezoso
+d4 $ seccion (con [(8,40),(48,64)]) $ swing $ s "808bd ~ ~ ~ ~ ~ ~ 808bd ~ ~ 808bd ~ ~ ~ ~ ~"
+   # orbit 1 # gain 1.0 # lpf 2500
+
+-- Caja: en el 2 y el 4, apagada y con eco
+d5 $ seccion (con [(8,40),(48,64)]) $ s "~ sd:2 ~ sd:2" # gain 0.85 # lpf 2200 # room 0.4 # size 0.6
+   
+
+-- Charles con swing, uno fuerte y uno flojo, y a veces se cae uno
+d6 $ seccion (con [(8,40),(48,64)]) $ swing $ degradeBy 0.1 $ s "hh*8"
+   # gain "0.5 0.35" # lpf 3000 # pan 0.6
+
+-- Bajo: la raíz, larga, y un pasito al final del compás
+d7 $ seccion (tramo 8 64) $ swing $ n (raices + "0 ~ ~ ~ ~ ~ [~ 7] ~") # s "bajogm" # legato 0.9 # gain 0.9
+
+-- La melodía, en guitarra muteada: pocas notas y muchos huecos (pentatónica de Do, encima de los acordes)
+d8 $ seccion (tramo 24 64) $ swing
+   $ n ("<[~ ~ 16 ~ 14 ~ ~ ~] [~ ~ ~ ~ 12 ~ 9 ~] [~ 14 ~ ~ 16 ~ ~ ~] [12 ~ 9 ~ 7 ~ ~ ~]>")
+   # s "apagada" # legato 1 # gain 0.75 # room 0.3
+
+-- El piano de juguete de arriba: contesta a la melodía, solo al final, lejos
+d9 $ seccion (tramo 48 64) $ swing $ degradeBy 0.3
+   $ n ("<[~ ~ ~ ~ ~ ~ 28 26] [~ ~ ~ ~ ~ 24 ~ ~] [~ ~ ~ ~ ~ ~ 26 28] [~ ~ ~ ~ 24 ~ 21 ~]>")
+   # s "superpiano" # gain 0.45 # lpf 1800 # room 0.6 # size 0.9 # pan 0.3
+
+resetCycles
