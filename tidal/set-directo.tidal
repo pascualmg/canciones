@@ -1,0 +1,127 @@
+-- SET EN DIRECTO (20-dic-2026). Pascual pide, el compositor (Cecilio) teclea, y suena.
+-- Salio de un jam: cinco trozos que molaron, guardados como VALORES de Haskell, y un set que los combina.
+--
+-- La idea: un trozo es un ControlPattern (todas sus capas en un stack). Un set es una lista de
+-- (desde, hasta, trozo) sobre una linea de compases. Tres funciones lo hacen todo:
+--   tramo a b      un patron de verdadero/falso: verdadero solo en los compases a..b-1
+--   en a b trozo   el trozo suena solo en a..b-1, y empezando por SU compas 0 (por eso rotR a)
+--   programas a ps al empezar el tramo, cada capa del rack cambia de sonido (Program Change)
+-- Cambiar el set es cambiar una lista; cambiar un trozo no toca a los demas.
+--
+-- EL SET (96 compases, unos 3 min 10 s):
+--    0-7   EL ESPACIO: todo flota, voz de maquina a camara lenta (118 BPM, frigio)
+--    8-31  CYBERPUNK: darksynth/EBM contra el sistema, sucio y con voces (118 BPM)
+--   32-47  METAL A SACO: chug, doble bombo y power chords (160 BPM)
+--   48-71  ACE OF BASE: pop de los 90 con alma de reggae, subida y explosion (100 BPM)
+--   72-87  BLA BLA BLA: dance italiano rollo Gigi D'Agostino (134 BPM)
+--   88-95  VUELTA AL ESPACIO
+
+hush
+
+let total = 96 :: Int
+    tramo a b = cat [pure (i >= a && i < b) | i <- [0 .. total - 1]] :: Pattern Bool
+    en a b x = mask (tramo a b) (rotR (fromIntegral a) x)
+    programas a ps = mask (tramo a (a + 1)) $ stack [s c # midicmd "program" # progNum (pure k) | (c, k) <- ps]
+    tempos = [(0, 118), (32, 160), (48, 100), (72, 134), (88, 118)] :: [(Int, Double)]
+    bpm i = snd (last [t | t <- tempos, fst t <= i])
+    escala o p = n (toScale [0,2,3,5,7,8,10] p + o)
+    frigio o p = n (toScale [0,1,3,5,7,8,10] p + o)
+
+-- EL ESPACIO: se apaga la ciudad
+let espacio = stack [
+      s "909 ~ ~ ~ ~ ~ ~ ~" # orbit 1 # gain 0.9 # room 0.95 # size 0.98 # lpf 400,
+      frigio (-12) ("<0 1 -2 0>" + "[0,2,4,6]") # s "colchon" # legato 2 # gain 0.9,
+      degradeBy 0.5 $ frigio 24 ("<0 1 -2 0>" + "0 4 7 4 2 6 9 6") # s "arpegio" # sustain 0.05 # gain 0.55,
+      frigio (-12) "<0 1 -2 0>" # s "supersaw" # sustain 4 # lpf (slow 8 $ range 300 2500 sine) # room 0.95 # size 0.95 # gain 0.55,
+      slow 2 $ degradeBy 0.5 $ s "speakspell" # n (irand 12) # speed 0.45 # room 0.98 # size 0.98 # gain 0.95,
+      degradeBy 0.7 $ segment 8 (frigio 36 (irand 7)) # s "superpiano" # room 0.9 # size 0.9 # gain 0.5]
+
+-- CYBERPUNK: la calle (0-7), la maquina (8-15), el sistema cae (16-23)
+let cadena = "<0 0 1 -2>" :: Pattern Int
+    cyberpunk = stack [
+      s "909*4" # orbit 1 # gain 1.2 # shape 0.6 # crush 6,
+      frigio (-24) (cadena + "[~ 0 0 0]*4") # s "bajo" # legato 0.35 # gain 1.05,
+      mask "<f!4 t!20>" $ frigio (-24) (cadena + "[~ 0 0 0]*4") # s "supersaw" # sustain 0.1 # distort 0.5 # lpf 900 # gain 0.75,
+      mask "<f!8 t!16>" $ s "~ hh ~ hh ~ hh ~ [hh hh]" # gain 0.75 # speed 1.2,
+      mask "<f!8 t!16>" $ s "~ sn ~ [sn ~ ~ sn:3]" # room 0.6 # size 0.8 # gain 1 # shape 0.5 # squiz 2,
+      mask "<f!8 t!16>" $ sometimesBy 0.4 (# speed 0.5) $ s "~ ~ ~ ~ ~ ~ industrial:4 ~" # gain 0.8 # room 0.4,
+      mask "<f!8 t!16>" $ frigio (-12) (cadena + "[0,2,4]") # s "colchon" # legato 1.05 # gain 0.8,
+      mask "<f!8 t!16>" $ frigio 0 "<[0 1 0 ~ 3 1 0 ~] [0 1 0 ~ 5 3 1 ~] [0 1 0 ~ 3 1 0 ~] [7 5 3 1 0 ~ -1 ~]>" # s "melodia" # legato 0.7 # gain 0.95,
+      mask "<f!16 t!8>" $ frigio 12 "<[0 1 0 ~ 3 1 0 ~] [0 1 0 ~ 5 3 1 ~] [0 1 0 ~ 3 1 0 ~] [7 5 3 1 0 ~ -1 ~]>" # s "melodia" # legato 0.5 # gain 0.7,
+      mask "<f!16 t!8>" $ frigio 12 (cadena + "[0 2 4 7]*4") # s "arpegio" # sustain 0.08 # gain 0.65,
+      mask "<f!8 t!16>" $ degradeBy 0.3 $ s "~ speakspell*2 ~ [~ speakspell]" # n (irand 12) # speed "<1 0.8 1.2 0.7>" # room 0.5 # crush 8 # gain 1,
+      mask "<f!16 t!8>" $ s "diphone2*2" # n (irand 30) # vowel "<a o e u>" # room 0.9 # size 0.9 # legato 1 # gain 0.8]
+
+-- METAL: el riff (0-7), el estribillo (8-15)
+let riffMetal = "<[[0 0 0 0] [0 0 1 0] [0 0 0 0] [3 ~ 1 ~]] [[0 0 0 0] [0 0 1 0] [0 0 0 0] [5 ~ 3 1]]>" :: Pattern Int
+    metal = stack [
+      mask "<t!8 f!8>" $ s "bd*16" # orbit 1 # shape 0.5 # gain 1.05,
+      mask "<f!8 t!8>" $ s "bd*8" # orbit 1 # shape 0.5 # gain 1.1,
+      s "~ sn ~ sn" # shape 0.6 # gain 1.1 # room 0.3,
+      mask "<t!8 f!8>" $ s "hh*8" # gain 0.75,
+      mask "<f!8 t!8>" $ s "cr*4" # gain 0.7 # cut 1,
+      mask "<t!8 f!8>" $ frigio (-12) riffMetal # s "melodia" # legato 0.3 # gain 1.15,
+      mask "<f!8 t!8>" $ frigio (-12) (cadena + "[0,4] ~ [0,4] ~ ~ [0,4] ~ [0,4]") # s "melodia" # legato 0.9 # gain 1.15,
+      mask "<t!8 f!8>" $ frigio (-12) "<[[0,4]*8] [[0,4]*6 [1,5] [3,7]]>" # s "colchon" # legato 0.3 # gain 0.9,
+      mask "<f!8 t!8>" $ frigio (-12) (cadena + "[0,4,7]") # s "colchon" # legato 1 # gain 0.9,
+      frigio (-24) "<[0*16] [0*12 1 1 3 3]>" # s "bajo" # legato 0.3 # gain 1.05,
+      frigio (-12) riffMetal # s "supersaw" # sustain 0.08 # distort 0.8 # lpf 2500 # gain 0.7,
+      mask "<f!8 t!8>" $ s "speakspell ~ ~ ~ speakspell ~ [speakspell speakspell] ~" # n (irand 12) # crush 4 # speed 0.9 # room 0.3 # gain 1.1]
+
+-- ACE OF BASE: el ritmo (0-7), la subida (8-15), la explosion (16-23)
+let acordes = "<0 -1 -2 -1>" :: Pattern Int
+    gancho = "<[4 ~ 4 3 2 ~ 0 ~] [~ ~ 2 3 4 ~ 3 ~] [4 ~ 4 3 2 ~ 0 ~] [~ ~ 2 0 -1 ~ 0 ~]>" :: Pattern Int
+    acebase = stack [
+      mask "<t!8 f!16>" $ s "bd ~ ~ bd ~ ~ bd ~" # orbit 1 # gain 1.1,
+      mask "<f!8 t!8 f!8>" $ s "<[bd*4]!4 [bd*8]!2 [bd*16] [bd*8 ~]>" # orbit 1 # gain 1.1,
+      mask "<f!16 t!8>" $ s "bd*4" # orbit 1 # gain 1.1,
+      mask "<t!8 f!8 t!8>" $ s "~ sn ~ sn" # gain 0.9 # room 0.25,
+      mask "<f!8 t!8 f!8>" $ s "<[~ sn]!2 [sn*4]!2 [sn*8]!2 [sn*16] [sn*16 ~]>" # gain (slow 8 $ range 0.5 1.1 saw) # room 0.25,
+      mask "<t!16 f!8>" $ swingBy (1/24) 4 $ s "hh*8" # gain 0.7,
+      mask "<f!16 t!8>" $ s "hh*16" # gain (range 0.6 0.9 $ fast 4 sine),
+      mask "<f!16 t!8>" $ s "~ 808oh ~ 808oh ~ 808oh ~ 808oh" # gain 0.7,
+      mask "<t!8 f!8 t!8>" $ escala 0 (acordes + "~ [0,2,4] ~ [0,2,4]") # s "colchon" # legato 0.25 # gain 0.95,
+      mask "<f!8 t!8 f!8>" $ escala 0 (acordes + "[0,2,4]*4") # s "colchon" # legato 0.2 # gain 0.95,
+      mask "<t!8 f!16>" $ escala (-24) (acordes + "[0 ~ ~ 0] [~ 0 ~ 4] [0 ~ ~ 0] [~ 2 4 ~]") # s "bajo" # legato 0.5,
+      mask "<f!8 t!8 f!8>" $ escala (-24) (acordes + "0*8") # s "bajo" # legato 0.5,
+      mask "<f!16 t!8>" $ escala (-24) (acordes + "[0 7]*4") # s "bajo" # legato 0.5,
+      mask "<f!8 t!8 f!8>" $ escala 12 ("<0 1 2 3 4 5 6 7>" + "[0 2 4 7]*4") # s "arpegio" # sustain 0.12 # gain 0.75,
+      mask "<f!16 t!8>" $ escala 12 (acordes + "0 2 4 7 9 7 4 2") # s "arpegio" # sustain 0.12 # gain 0.75,
+      mask "<t!8 f!8 t!8>" $ escala 12 gancho # s "melodia" # legato 0.8 # gain 0.95,
+      mask "<f!16 t!8>" $ (1/8) ~> escala 24 gancho # s "arpegio" # sustain 0.2 # gain 0.6]
+
+-- BLA BLA BLA: los acordes de L'amour toujours (La menor, Fa, Do, Sol), bajo que rebota y voz troceada
+let gigiAcordes = "<0 -2 2 -1>" :: Pattern Int
+    gigi = stack [
+      s "bd*4" # orbit 1 # gain 1.15,
+      s "~ cp ~ cp" # gain 0.85 # room 0.2,
+      s "~ hh ~ hh ~ hh ~ hh" # gain 0.8,
+      escala (-24) (gigiAcordes + "~ 0 ~ 7 ~ 0 ~ 7") # s "bajo" # legato 0.4 # gain 1.05,
+      escala 0 (gigiAcordes + "~ [0,2,4] ~ [0,2,4]") # s "colchon" # legato 0.3 # gain 0.75,
+      escala 12 "<[4 ~ 4 2 ~ 4 ~ 5] [4 ~ 2 ~ 0 ~ ~ ~] [4 ~ 4 2 ~ 4 ~ 5] [7 ~ 5 ~ 4 ~ 2 ~]>" # s "melodia" # legato 0.6 # gain 1,
+      mask "<f!4 t!4>" $ s "~ ~ [diphone diphone diphone] ~" # n "<3 7 3 11>" # speed 1.3 # crush 10 # gain 1 # room 0.3,
+      mask "<f!8 t!8>" $ escala 24 (gigiAcordes + "[0 2 4 2]*2") # s "arpegio" # sustain 0.07 # gain 0.55]
+
+-- EL SET: la partitura entera son estas lineas
+p "set" $ stack [
+  en 0 8 espacio,
+  en 8 32 cyberpunk,
+  en 32 48 metal,
+  en 48 72 acebase,
+  en 72 88 gigi,
+  en 88 96 espacio]
+
+-- los sonidos del rack al entrar en cada tramo (0 Trancy, 1 Lord Sawtooth, 3 Anthemish, 4 EP, 5 Super Jupiter,
+-- 6 Semiconductor, 8 Doomsday, 9 Moogy Saw, 11 E-Guitar, 12 Synth Guitar 1; ver instrumentos)
+p "programas" $ stack [
+  programas 0 [("colchon", 6), ("arpegio", 0)],
+  programas 8 [("bajo", 8), ("melodia", 9), ("colchon", 6)],
+  programas 32 [("melodia", 12), ("colchon", 11), ("bajo", 8)],
+  programas 48 [("colchon", 4), ("melodia", 3), ("bajo", 1), ("arpegio", 0)],
+  programas 72 [("bajo", 1), ("colchon", 5), ("melodia", 3), ("arpegio", 0)],
+  programas 88 [("colchon", 6), ("arpegio", 0)]]
+
+-- el tempo de cada compas
+p "tempo" $ cps (cat [pure (bpm i / 60 / 4) | i <- [0 .. total - 1]])
+
+resetCycles
