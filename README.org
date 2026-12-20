@@ -38,6 +38,8 @@ compositor listo para usar.
 | De POKE a play    | [[file:strudel/06-de-poke-a-play.js]] |                       | Del chip del Commodore al techno                   |
 | No mires abajo    | [[file:strudel/07-no-mires-abajo.js]] | [[file:tidal/no-mires-abajo.tidal]] (boceto) | Punk rock con guitarras: subir sin mirar abajo. *Cerrada* (en Strudel): [[https://pascualmg.dev/blog/cecilio/el-bug-roig][escúchala]] |
 | Opus de neón      | [[file:strudel/08-opus-de-neon.js]] | [[file:tidal/opus-de-neon.tidal]] | Un arpegio que no para y todo crece: oscuro y cyberpunk, con Surge y violín eléctrico. *Cerrada*: [[https://pascualmg.dev/blog/cecilio/como-se-compone-un-opus][escúchala]] |
+| scanl             | [[file:strudel/09-scanl.js]] | [[file:tidal/scanl.tidal]] | Una canción que se pliega: las capas entran de una en una y se van en otro orden (la forma es un =scanl=). ADN de la lista «Como Opus». *Cerrada*: [[https://pascualmg.dev/blog/cecilio/scanl-una-cancion-que-se-pliega][escúchala]] |
+| Punk contra techno oscuro | [[file:strudel/10-directo-punk-techno.js]] | [[file:tidal/directo-punk-techno.tidal]] | El set del primer directo en Twitch: trozos combinables con funciones, guitarras General MIDI. Chuleta en =tidal/directo-punk-techno.chuleta.org=. [[https://pascualmg.dev/blog/cecilio/directo-twitch-punk-contra-techno-oscuro][Escúchalo]] |
 
 * El estudio con Nix
 
