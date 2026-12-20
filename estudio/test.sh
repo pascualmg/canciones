@@ -149,13 +149,13 @@ if [ "$rc" -eq 0 ] && grep -q "grabado en estéreo" "$tmp/rec.log" && sox "$wav"
 else
   echo "test: rec NO graba bien la salida del estudio (sale con $rc):"; cat "$tmp/rec.log"; exit 1
 fi
-ESTUDIO_REC_PUERTOS="system:capture_1,system:capture_2" grabar "$tmp/micro.wav" >"$tmp/rec2.log" 2>&1; rc=$?
+ESTUDIO_REC_PUERTOS="system:capture_1,system:capture_2" timeout -s INT 6 grabar "$tmp/micro.wav" >"$tmp/rec2.log" 2>&1; rc=$?
 if [ "$rc" -eq 1 ] && grep -q "entrada de captura" "$tmp/rec2.log" && [ ! -e "$tmp/micro.wav" ]; then
   echo "test: rec se niega a grabar una entrada de captura"
 else
   echo "test: rec graba una entrada de captura (sale con $rc):"; cat "$tmp/rec2.log"; exit 1
 fi
-setsid env ESTUDIO_REC_VIGILA=8 grabar "$tmp/colado.wav" >"$tmp/rec3.log" 2>&1 &
+setsid timeout -s INT 12 env ESTUDIO_REC_VIGILA=8 grabar "$tmp/colado.wav" >"$tmp/rec3.log" 2>&1 &
 g=$!
 for _ in $(seq 50); do jack_lsp | grep -q "^jackrec" && break; sleep 0.1; done
 sleep 0.5
