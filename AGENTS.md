@@ -129,7 +129,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   teclea acaba en el código («gr», «ola», «delay(.um3»…). Para trabajar en directo, Tidal
   por emacsclient.
 - **Si el ordenador de música usa fish**, por ssh manda los scripts con `ssh host bash -s <<'EOF'`.
-- **ffmpeg por ssh se come el stdin del script**: usa `-nostdin`.
+- **ffmpeg por ssh se come el stdin del script**: usa `-nostdin`. Los guiones del estudio (`.#grabar`, `.#rec` y
+  `.#directo`) ya cierran su entrada al empezar: se pueden lanzar dentro de un `bash -s <<EOF`.
 - **La lluvia de Matrix (glmatrix) se come 3 núcleos**: si el ordenador va lento o la grabación de
   pantalla petardea, es eso.
 - **No reinicies pipewire** sin preguntar: puede dejar a Pascual sin audio en una llamada.

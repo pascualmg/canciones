@@ -218,19 +218,29 @@ else
   kill -INT -- "-$g" 2>/dev/null; exit 1
 fi
 
-# .#grabar: una canción de 4 compases (la cabecera lo dice) que empieza a sonar a los 2 s; las notas las manda la
+# .#grabar: una canción de 20 compases (la cabecera lo dice) que empieza a sonar a los 2 s; las notas las manda la
 # prueba como lo haría Tidal (/dirt/play con su ciclo), un compás por segundo. Mientras suena, el pane del compás dice
-# compás, tempo y sección; y grabar para sola tras el compás 4, quita el silencio del principio, masteriza y da el ogg.
+# compás, tempo y sección; y grabar para sola tras el compás 20, quita el silencio del principio, masteriza y da el
+# ogg. Son 20 s para que ffmpeg tarde más de medio segundo en medir y masterizar: es cuando lee de la entrada si la
+# tiene (si tarda menos, ni la mira, y la prueba no vería si se la come).
 cat >"$tmp/corta.tidal" <<'TIDAL'
 -- Corta (la de la prueba de .#grabar)
--- 4 compases:
---   0-1   UNO: el principio
---   2-3   DOS: el final
+-- 20 compases:
+--   0-9   UNO: el principio
+--   10-19 DOS: el final
 TIDAL
 echo 'setcps (240/60/4)' >>"$tmp/corta.tidal"
-toca='sleep 2; for c in 0 1 2 3; do oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 1 cycle "$c" delta 0.8 orbit 0 n 0; sleep 1; done'
-ESTUDIO_GRABAR_TOCA="$toca" setsid timeout 90 grabar-cancion "$tmp/corta.tidal" -o "$tmp/corta.ogg" --cola 1 \
-  >"$tmp/grabar.log" 2>&1 &
+toca='sleep 2; for c in $(seq 0 19); do oscsend 127.0.0.1 "$ESTUDIO_PUERTO" /dirt/play sssfsfsfsisf s arpegio cps 1 cycle "$c" delta 0.8 orbit 0 n 0; sleep 1; done'
+# Con una entrada que trae más líneas detrás (como un «ssh host bash -s <<EOF»): grabar no se las come (ffmpeg lee de
+# la entrada si la tiene); lo que no lee se queda para quien venga después (aquí, el cat).
+printf 'echo lo-de-detras-1\necho lo-de-detras-2\n' >"$tmp/detras"
+(
+  ESTUDIO_GRABAR_TOCA="$toca" setsid timeout 90 grabar-cancion "$tmp/corta.tidal" -o "$tmp/corta.ogg" --cola 1 \
+    >"$tmp/grabar.log" 2>&1
+  r=$?
+  cat >"$tmp/sobra"
+  exit "$r"
+) <"$tmp/detras" &
 g=$!
 inicio=$SECONDS
 sleep 4.5
@@ -239,15 +249,20 @@ wait "$g"; rc=$?
 dura=$((SECONDS - inicio))
 echo "test: el pane del compás dice: $linea"
 case "$linea" in
-  "compás "[0-3]"/4 · 240 BPM · "*"UNO"*|"compás "[0-3]"/4 · 240 BPM · "*"DOS"*) ;;
+  "compás "[0-3]"/20 · 240 BPM · "*"UNO"*) ;;
   *) echo "test: el pane del compás NO dice el compás, el tempo y la sección"; exit 1 ;;
 esac
 quito=$(sed -n 's/^grabar: quito \([0-9.]*\) s de silencio.*/\1/p' "$tmp/grabar.log")
 if [ "$rc" -eq 0 ] && grep -q "^grabar: masterizado" "$tmp/grabar.log" && [ -s "$tmp/corta.ogg" ] &&
-   awk -v q="${quito:-0}" 'BEGIN { exit !(q >= 1.5) }' && [ "$dura" -le 20 ]; then
+   awk -v q="${quito:-0}" 'BEGIN { exit !(q >= 1.5) }' && [ "$dura" -le 36 ]; then
   echo "test: grabar para sola tras el último compás (en $dura s), quita ${quito} s de silencio del principio y masteriza"
   grep -E "^grabar: (sonoridad|L:)" "$tmp/grabar.log" | sed 's/^/test: /'
 else
   echo "test: grabar NO graba la canción de punta a punta (sale con $rc en $dura s; quita ${quito:-?} s):"
   cat "$tmp/grabar.log"; exit 1
+fi
+if cmp -s "$tmp/detras" "$tmp/sobra"; then
+  echo "test: grabar no se come la entrada (lo que viene detrás en un «bash -s <<EOF» sigue ahí)"
+else
+  echo "test: grabar se come la entrada: de «$(paste -sd'|' "$tmp/detras")» queda «$(paste -sd'|' "$tmp/sobra" 2>/dev/null)»"; exit 1
 fi

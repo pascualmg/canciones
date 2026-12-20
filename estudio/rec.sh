@@ -10,6 +10,9 @@
 # (los primeros ESTUDIO_REC_VIGILA segundos, 5 por defecto), que al grabador no le llegue nada más que esos dos puertos:
 # si le llega otra cosa, para, borra el fichero y sale con 1. Al acabar, que L y R tengan señal (estéreo de verdad).
 set -uo pipefail
+# Nada lee de la entrada: lanzado desde un «ssh host bash -s <<EOF», ffmpeg (y otros hijos) se comerían el resto del
+# guion que viene detrás.
+exec </dev/null
 [ $# -eq 1 ] && [ -n "$1" ] || { echo "uso: nix run .#rec -- FICHERO.wav (Ctrl+C para parar)" >&2; exit 2; }
 fichero=$1
 conjack() { if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then pw-jack "$@"; else "$@"; fi; }

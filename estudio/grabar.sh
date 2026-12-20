@@ -17,6 +17,9 @@
 # traza la espera del último compás (set -x). Nix pone ESTUDIO_REC,
 # ESTUDIO_TOCAR, ESTUDIO_COMPAS_BIN y ESTUDIO_CABECERA.
 set -uo pipefail
+# Nada lee de la entrada: lanzado desde un «ssh host bash -s <<EOF», ffmpeg (y otros hijos) se comerían el resto del
+# guion que viene detrás.
+exec </dev/null
 : "${ESTUDIO_REC:?se lanza con nix run .#grabar}" "${ESTUDIO_TOCAR:?se lanza con nix run .#grabar}"
 : "${ESTUDIO_COMPAS_BIN:?se lanza con nix run .#grabar}" "${ESTUDIO_CABECERA:?se lanza con nix run .#grabar}"
 
@@ -115,22 +118,22 @@ recortado="$datos/$nombre-recortado.wav"
 sox "$bruto" "$recortado" silence 1 0.01 0.05% || exit 1
 antes=$(soxi -D "$bruto") despues=$(soxi -D "$recortado")
 echo "grabar: quito $(awk -v a="$antes" -v d="$despues" 'BEGIN { printf "%.2f", a - d }') s de silencio del principio" >&2
-medida=$(ffmpeg -hide_banner -nostats -i "$recortado" -af "loudnorm=I=$lufs:TP=$tp:LRA=11:print_format=json" \
+medida=$(ffmpeg -nostdin -hide_banner -nostats -i "$recortado" -af "loudnorm=I=$lufs:TP=$tp:LRA=11:print_format=json" \
   -f null - 2>&1 | sed -n '/^{/,/^}/p')
 m() { jq -r ".$1" <<< "$medida"; }
 [ -n "$(m input_i)" ] && [ "$(m input_i)" != null ] || { echo "grabar: no he podido medir la sonoridad" >&2; exit 1; }
 filtro="loudnorm=I=$lufs:TP=$tp:LRA=11:measured_I=$(m input_i):measured_TP=$(m input_tp)"
 filtro+=":measured_LRA=$(m input_lra):measured_thresh=$(m input_thresh):offset=$(m target_offset):linear=true"
 mkdir -p "$(dirname "$salida")"
-ffmpeg -hide_banner -nostats -loglevel error -y -i "$recortado" -af "$filtro" -ar 48000 -c:a libvorbis -q:a 6 \
+ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i "$recortado" -af "$filtro" -ar 48000 -c:a libvorbis -q:a 6 \
   "$salida" || { echo "grabar: no he podido masterizar" >&2; exit 1; }
 
 # 5. Cómo ha quedado.
-resumen=$(ffmpeg -hide_banner -nostats -i "$salida" -af ebur128=peak=true -f null - 2>&1 | sed -n '/Summary:/,$p')
+resumen=$(ffmpeg -nostdin -hide_banner -nostats -i "$salida" -af ebur128=peak=true -f null - 2>&1 | sed -n '/Summary:/,$p')
 i=$(awk '/^ *I:/ { print $2; exit }' <<< "$resumen")
 pico=$(awk '/Peak:/ { print $2; exit }' <<< "$resumen")
 plano="$datos/$nombre-final.wav"
-ffmpeg -hide_banner -loglevel error -y -i "$salida" "$plano" || exit 1
+ffmpeg -nostdin -hide_banner -loglevel error -y -i "$salida" "$plano" || exit 1
 nivel() { sox "$plano" -n remix "$1" stats 2>&1 | awk '/RMS lev dB/ { r = $4 } /Pk lev dB/ { p = $4 } END { printf "RMS %s dB, pico %s dB", r, p }'; }
 echo "grabar: $salida ($(awk -v d="$(soxi -D "$plano")" 'BEGIN { printf "%d:%02d", d / 60, d % 60 }'))"
 echo "grabar: sonoridad $i LUFS integrados y pico real $pico dBTP (objetivo: $lufs LUFS y $tp dBTP)"

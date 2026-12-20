@@ -35,6 +35,9 @@
 # Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF y
 # el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
 set -uo pipefail
+# Nada lee de la entrada: lanzado desde un «ssh host bash -s <<EOF», ffmpeg (y otros hijos) se comerían el resto del
+# guion que viene detrás.
+exec </dev/null
 : "${ESTUDIO_OBS:?se lanza con nix run .#directo}" "${ESTUDIO_OBS_PLUGINS:?se lanza con nix run .#directo}"
 : "${ESTUDIO_ESCENAS:?se lanza con nix run .#directo}" "${ESTUDIO_EDITOR:?se lanza con nix run .#directo}"
 : "${ESTUDIO_CAVA_CONF:?se lanza con nix run .#directo}" "${ESTUDIO_OBS_VERSION:?se lanza con nix run .#directo}"
