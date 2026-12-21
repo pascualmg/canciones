@@ -167,7 +167,7 @@
         "reroute_audio": false,
         "shutdown": false,
         "restart_when_active": false,
-        "css": "html { zoom: 1.6; } body { background-color: rgba(0, 0, 0, 0.6) !important; margin: 0; overflow: hidden; }"
+        "css": "html { zoom: 1.6; } body { background-color: rgba(0, 0, 0, 0.6) !important; margin: 0; overflow: hidden; } [class*=consent], [data-a-target*=consent], [id*=consent] { display: none !important; }"
       }
     }
   ],
