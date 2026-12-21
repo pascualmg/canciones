@@ -1,0 +1,52 @@
+# AGENTS.md: el conector de λAMBDA
+
+`herramientas/lambda/lambda` es el conector de λAMBDA: los **verbos del dominio** para hacer una jam en directo con el
+estudio, cada uno con sus **guardas**. Un agente (o una persona) que lo use no necesita saber de ficheros, scripts ni
+procesos: habla en el idioma de la jam. Lo cuida Cecilio: cada tropiezo nuevo de una sesión se convierte aquí en una
+guarda o en una regla, el mismo día.
+
+Las reglas de música de fondo están en el `AGENTS.md` de la raíz («Jams en directo»). Este fichero es el del conector.
+
+## Los verbos
+
+| Verbo | Qué hace | Guardas |
+|---|---|---|
+| `tocar [F] -s "…"` | manda un cambio (fichero o stdin) con su subtítulo arriba | sin subtítulo no toca; subtítulo ≤ 3 líneas de 80; `.#check` antes de mandar; avisos de música (abajo); aviso con más de 10 capas |
+| `callar CAPA…` | silencia capas (`calla`) | `.#check` |
+| `solo CAPA…` | suenan solo esas (`soloEstas`) | `.#check` |
+| `todo-suena` | quita mutes y solos | |
+| `tempo BPM` | `setcps` | en directo, nada por debajo de 125 |
+| `subida` | redoble que acelera y se va el bombo | la explosión es un `tocar` y luego `todo-suena` |
+| `estado` | compás, BPM, frecuencia del motor, capas que suenan, grabación y directo | |
+| `grabar F` / `parar-grabar` | `.#rec`, apuntando su PID | se para por PID, nunca por patrón |
+| `emitir` / `cerrar` | `.#directo --emitir` en el escritorio 7 / cierra OBS | espera a «Streaming Start»; cierra por PID (TERM y, si no, KILL) |
+| `fin` | `hush`, para la grabación y cierra el directo | |
+
+Estado del conector: `.data/lambda/` (momentos, PIDs, si se está en directo).
+
+## Avisos de música (guardas que no bloquean)
+
+Salen de las dos primeras sesiones (21-dic-2026). Cada uno tiene detrás un veredicto de Pascual:
+
+- Más de 140 BPM y semicorcheas seguidas en algo grave o distorsionado → «bugggg» (zumbido).
+- Supersaw ensanchado con `jux` de milisegundos → chirría en cascos abiertos.
+- Ácido (`supersquare` con resonancia) con el filtro por encima de ~900 Hz → estridente.
+- Voz acelerada al doble → «ardilla rota»: la voz, hacia abajo.
+- Más de ~10 capas → no se oye ninguna y no se sabe qué molesta.
+
+Bloquean (no se manda nada): un cambio que no evalúa, un subtítulo de más de 3 líneas o que no existe, y en directo
+un tempo por debajo de 125 BPM («lentorro»).
+
+## Cómo se cuida
+
+1. Tras cada sesión, cada veredicto nuevo («esto chirría», «esto cansa») se convierte en una guarda o en un aviso, con
+   su porqué en esta tabla.
+2. Los procesos se paran **solo por PID**: `pkill -f` y `pgrep -f` se encuentran a sí mismos y matan la consola de
+   quien los lanza.
+3. Lo que el conector no sepa hacer todavía se hace a mano y, si se repite, se convierte en verbo.
+
+## Pendiente
+
+- Servirlo también como conector MCP (mismos verbos como herramientas), para que cualquier IA lo use sin terminal.
+- `explosion` con el estado de antes de la subida guardado, para no tener que reescribir las capas.
+- Rotar la grabación sola antes del límite de 4 GB del WAV.

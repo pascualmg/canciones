@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# lambda: el conector de λAMBDA. Verbos del dominio para hacer una jam en directo con el estudio, con sus guardas.
+# Lo cuida Cecilio. Reglas y porqués: herramientas/lambda/AGENTS.md.
+#
+#   lambda tocar [FICHERO] -s "subtítulo"   manda un cambio (stdin si no hay fichero) con su subtítulo
+#   lambda callar CAPA...                   silencia capas (mute)
+#   lambda solo CAPA...                     suenan solo esas
+#   lambda todo-suena                       quita mutes y solos
+#   lambda tempo BPM                        cambia el tempo (guarda: en directo, entre 125 y 150)
+#   lambda subida                           se va el bombo y entra un redoble que acelera (8 compases)
+#   lambda estado                           BPM, compás, capas y frecuencia del motor
+#   lambda grabar FICHERO.wav | parar-grabar
+#   lambda emitir | cerrar                  directo en Twitch (escritorio 7) y cierre limpio
+#   lambda fin                              hush, para la grabación y cierra el directo
+#
+# Variables: LAMBDA_DIRECTO=1 activa las guardas de directo (las pone «emitir» en .data/lambda/directo).
+set -euo pipefail
+raiz=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
+cd "$raiz"
+est=.data/lambda; mkdir -p "$est"
+cambio=.data/jam-cambio.tidal
+
+die() { echo "lambda: $*" >&2; exit 1; }
+aviso() { echo "lambda: AVISO: $*" >&2; }
+en_directo() { [ "${LAMBDA_DIRECTO:-}" = 1 ] || [ -f "$est/directo" ]; }
+bpm_actual() { awk '{printf "%.0f", $2*60*4}' .data/compas 2>/dev/null || echo 0; }
+lista_hs() { local o="[" s=""; for c in "$@"; do o+="$s\"$c\""; s=", "; done; echo "$o]"; }
+
+# Manda un fichero de Tidal tal cual (sin cabecera) y comprueba antes que evalúa.
+mandar() {
+  local f=$1
+  local out; out=$(nix run .#check -- "$f" 2>&1 || true)
+  grep -q "evalúa" <<<"$out" || { echo "$out" >&2; die "el cambio no evalúa: no mando nada"; }
+  nix run .#tocar -- "$f" </dev/null >/dev/null 2>&1 || die "tocar falló"
+}
+
+# Guardas musicales sobre el texto del cambio (lecciones de las jams; ver AGENTS.md).
+guardas() {
+  local f=$1 bpm
+  bpm=$(grep -oE 'setcps \(([0-9.]+)/60/4\)' "$f" | grep -oE '[0-9.]+' | head -1 || true)
+  [ -n "$bpm" ] || bpm=$(bpm_actual)
+  if en_directo && grep -qE 'setcps' "$f"; then
+    awk -v b="$bpm" 'BEGIN{exit !(b<125)}' && die "en directo nada por debajo de 125 BPM (pides $bpm): se hace lentorro"
+  fi
+  if awk -v b="$bpm" 'BEGIN{exit !(b>140)}' && grep -E '\*16|\[0 0 0 0 0 0 0 0' "$f" | grep -qE 'bd|909|distorsion|supersquare|bajogm|saturada'; then
+    aviso "a $bpm BPM, semicorcheas seguidas en algo grave o distorsionado se funden en un zumbido («bugggg»)"
+  fi
+  grep -qE 'supersaw' "$f" && grep -E 'supersaw' "$f" | grep -qE 'jux \(0\.0' && aviso "supersaw ensanchado con jux de milisegundos: chirría en cascos abiertos"
+  grep -E 'lpf' "$f" | grep -E 'resonance' | grep -oE 'range [0-9]+ [0-9]+|lpf [0-9]+' | grep -oE '[0-9]+$' | while read -r hz; do
+    [ "$hz" -gt 900 ] && grep -q 'supersquare' "$f" && aviso "ácido con filtro abierto a $hz Hz y resonancia: por encima de ~900 Hz se vuelve estridente" && break
+  done || true
+  grep -E 'voz:' "$f" | grep -qE 'speed (2|"?<[^>]*2)' && aviso "voz acelerada al doble: suena a ardilla rota; la voz, hacia abajo"
+  true
+}
+
+verbo=${1:-}; shift || true
+case "$verbo" in
+  tocar)
+    sub="" ; src=""
+    while [ $# -gt 0 ]; do case "$1" in -s) sub=$2; shift 2 ;; *) src=$1; shift ;; esac; done
+    [ -n "$sub" ] || die "tocar necesita -s \"subtítulo\": cada cambio se explica en pantalla"
+    lineas=$(echo "$sub" | fold -s -w 80 | wc -l)
+    [ "$lineas" -le 3 ] || die "el subtítulo ocupa $lineas líneas de 80; como mucho 3 (con más tapa media pantalla)"
+    cuerpo=$(mktemp); if [ -n "$src" ]; then grep -v '^-- ' "$src" > "$cuerpo"; else grep -v '^-- ' > "$cuerpo"; fi
+    { echo "-- ═══ λAMBDA · en directo · $(date +%H:%M) ═══"; echo "--"; echo "$sub" | fold -s -w 80 | sed 's/^/-- /'; echo "--"; echo; sed '/./,$!d' "$cuerpo"; } > "$cambio"
+    rm -f "$cuerpo"
+    guardas "$cambio"
+    mandar "$cambio"
+    m="$(date +%T) compás $(cut -d' ' -f1 .data/compas) — $sub"
+    echo "$m" >> "$est/momentos.log"; echo "$m"
+    { echo; echo "-- $m"; grep -v '^-- ' "$cambio" | grep -v '^$'; } >> .data/jam.tidal
+    n=$(grep -c suena .data/capas 2>/dev/null) || true; n=${n:-0}
+    [ "$n" -gt 10 ] && aviso "suenan $n capas: con más de ~10 no se oye ninguna y no se sabe qué molesta"
+    true ;;
+  callar|solo)
+    [ $# -gt 0 ] || die "$verbo necesita al menos una capa"
+    fn=$([ "$verbo" = callar ] && echo calla || echo soloEstas)
+    t=$(mktemp --suffix=.tidal); echo "$fn $(lista_hs "$@")" > "$t"; mandar "$t"; rm -f "$t"
+    echo "$verbo: $*" ;;
+  todo-suena)
+    t=$(mktemp --suffix=.tidal); echo "todoSuena" > "$t"; mandar "$t"; rm -f "$t"; echo "todo suena" ;;
+  tempo)
+    b=${1:?tempo BPM}
+    t=$(mktemp --suffix=.tidal); echo "setcps ($b/60/4)" > "$t"; guardas "$t"; mandar "$t"; rm -f "$t"; echo "tempo: $b BPM" ;;
+  subida)
+    t=$(mktemp --suffix=.tidal)
+    printf '%s\n\n%s\n' 'p "redoble" $ s "sd*<4 4 8 8 16 16 32 32>" # gain (slow 8 $ range 0.4 0.85 saw) # lpf (slow 8 $ range 800 2500 saw) # room 0.25 # orbit 11' 'calla ["1", "bombo"]' > "$t"
+    mandar "$t"; rm -f "$t"; echo "subida: redoble en marcha; la explosión con «lambda tocar» y después «lambda todo-suena»" ;;
+  estado)
+    awk '{printf "compás %d · %.0f BPM\n", $1, $2*60*4}' .data/compas
+    hz=$(grep -oE 'sample rate = [0-9]+' .data/dev.log | tail -1 | grep -oE '[0-9]+$' || true); echo "motor: ${hz:-?} Hz"
+    echo "capas que suenan:"; grep -v calla .data/capas 2>/dev/null | sed 's/^/  /' || true
+    [ -f "$est/rec.pid" ] && ps -p "$(cat "$est/rec.pid")" >/dev/null && echo "grabando: $(cat "$est/rec.fichero")"
+    [ -f "$est/directo" ] && echo "EN DIRECTO desde $(cat "$est/directo")"
+    true ;;
+  grabar)
+    f=${1:?grabar FICHERO.wav}
+    setsid nohup nix run .#rec -- "$f" </dev/null > "$est/rec.log" 2>&1 &
+    sleep 4; pid=$(ps -eo pid,args | awk -v f="$f" '$2=="pw-record" && index($0,f) {print $1; exit}')
+    [ -n "$pid" ] || pid=$(ps -eo pid,comm | awk '$2=="pw-record"{print $1}' | tail -1)
+    [ -n "$pid" ] || die "no arranca la grabación (mira $est/rec.log)"
+    echo "$pid" > "$est/rec.pid"; echo "$f" > "$est/rec.fichero"; echo "grabando en $f (pid $pid; a 96 kHz/24 bits ~36 MB/min, límite del WAV 4 GB)" ;;
+  parar-grabar)
+    [ -f "$est/rec.pid" ] || die "no hay grabación apuntada"
+    kill -INT "$(cat "$est/rec.pid")" 2>/dev/null || true; rm -f "$est/rec.pid"; echo "grabación parada: $(cat "$est/rec.fichero")" ;;
+  emitir)
+    ESTUDIO_DIRECTO_PANTALLA=${ESTUDIO_DIRECTO_PANTALLA:-:0} ESTUDIO_DIRECTO_ZONA=${ESTUDIO_DIRECTO_ZONA:-0,39,2421,1362} \
+      setsid nohup nix run .#directo -- --emitir </dev/null > "$est/directo.log" 2>&1 &
+    for _ in $(seq 1 30); do
+      sleep 2; l=$(ls -t .data/directo/obs/obs-studio/logs/*.txt 2>/dev/null | head -1)
+      [ -n "$l" ] && grep -q 'Streaming Start' "$l" && { date +%H:%M > "$est/directo"; echo "EN DIRECTO: https://twitch.tv/$(cat ~/.config/estudio/twitch-canal 2>/dev/null)"; exit 0; }
+    done
+    die "OBS no ha empezado a emitir en 60 s (mira $est/directo.log)" ;;
+  cerrar)
+    pid=$(ps -eo pid,args | awk '$2 ~ /obs-studio.*\/bin\/obs$/ && /--profile Estudio/ {print $1; exit}')
+    if [ -n "$pid" ]; then
+      kill -TERM "$pid"; for _ in 1 2 3 4 5; do sleep 2; ps -p "$pid" >/dev/null || break; done
+      ps -p "$pid" >/dev/null && kill -KILL "$pid"
+    fi
+    rm -f "$est/directo"; echo "directo cerrado" ;;
+  fin)
+    t=$(mktemp --suffix=.tidal); echo hush > "$t"; nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1 || true; rm -f "$t"
+    [ -f "$est/rec.pid" ] && "$0" parar-grabar || true
+    "$0" cerrar ;;
+  ""|-h|--help|ayuda) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "verbo desconocido: $verbo (lambda ayuda)" ;;
+esac
