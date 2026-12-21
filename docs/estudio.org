@@ -316,7 +316,9 @@ escritorio) y el audio solo del limitador (nunca el micro). El botón de emitir 
 - Variables: =ESTUDIO_DIRECTO_CALIDAD= (=720p=, =1080p= o =480p=), =ESTUDIO_TWITCH_CLAVE= (el fichero de la clave,
   por defecto =~/.config/estudio/twitch-clave=, con permisos 0600), =ESTUDIO_TWITCH_SERVICIO= (el =service.json= de
   tu OBS), =ESTUDIO_DIRECTO_CODIFICADOR= (=nvenc= o =x264=), =ESTUDIO_DIRECTO_VIDEO_KBPS= y
-  =ESTUDIO_DIRECTO_AUDIO_KBPS= (los bitrates sueltos: 3000 y 160 por defecto).
+  =ESTUDIO_DIRECTO_AUDIO_KBPS= (los bitrates sueltos: 3000 y 160 por defecto), =ESTUDIO_DIRECTO_PRESET_S= (cada
+  cuántos segundos cambia el visualizador de preset, 20; los presets, los de projectM que trae el flake, en orden
+  aleatorio). projectM solo oye la fuente del directo: si PipeWire le enchufa el micro, se lo quita.
 - Ejemplo: =nix run .#directo -- --ensayo tidal/mi-cancion.tidal=
 
 ** =nix run .#enviar=

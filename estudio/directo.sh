@@ -17,7 +17,8 @@
 # escritorio de quien emite (ni su barra, ni sus avisos). El audio, una fuente propia de PipeWire (ESTUDIO_DIRECTO_FUENTE,
 # «estudio-directo») a la que solo se enchufan los dos puertos del limitador (o ESTUDIO_DIRECTO_PUERTOS, «izq,der»):
 # si alguien le enchufa otra cosa, se desenchufa. Ni micro ni escritorio: OBS no tiene más fuentes de audio. projectM y
-# cava escuchan esa misma fuente.
+# cava escuchan esa misma fuente (a projectM, un bucle le quita cualquier otro cable: PipeWire le enchufaba el micro);
+# projectM, con los presets del flake, en orden aleatorio y uno cada ESTUDIO_DIRECTO_PRESET_S segundos (20).
 #
 # La calidad (ESTUDIO_DIRECTO_CALIDAD): 720p por defecto (escalada de la pantalla de 1080) a 3000 kbps, para que el
 # sonido llegue aunque la conexión de quien lo ve vaya justa; 1080p a 6000 o 480p a 1500. Los bitrates, también
@@ -32,8 +33,8 @@
 # ~/.config/estudio/twitch-clave (ESTUDIO_TWITCH_CLAVE, otra ruta); o escribirla en OBS (Ajustes > Emisión; se queda en
 # .data/directo, fuera de git, con 0600). Este guion nunca la enseña.
 #
-# Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF y
-# el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
+# Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF,
+# ESTUDIO_PROJECTM_PRESETS y el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
 set -uo pipefail
 # Nada lee de la entrada: lanzado desde un «ssh host bash -s <<EOF», ffmpeg (y otros hijos) se comerían el resto del
 # guion que viene detrás.
@@ -51,13 +52,43 @@ clave="${ESTUDIO_TWITCH_CLAVE:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-
 servicio="${ESTUDIO_TWITCH_SERVICIO:-}"
 escenas="${ESTUDIO_DIRECTO_ESCENAS:-$ESTUDIO_ESCENAS}"
 ancho=1920 alto=1080
+# projectM: los presets del flake (ESTUDIO_PROJECTM_PRESETS; projectMSDL no trae ninguno y, sin ellos, solo enseña el
+# logo), en orden aleatorio, uno cada ESTUDIO_DIRECTO_PRESET_S segundos (20) con 3 s de transición. Uno por línea.
+preset_s="${ESTUDIO_DIRECTO_PRESET_S:-20}"
+argumentos_projectm() {
+  printf '%s\n' -d "$descripcion" --width 640 --height 540 "--presetPath=${ESTUDIO_PROJECTM_PRESETS:-}" \
+    --shuffleEnabled=1 "--presetDuration=$preset_s" --transitionDuration=3
+}
+
+# Los cables de projectM, por la lista de «pw-link -l» (en la entrada): solo la fuente del directo. Con -d, SDL no
+# siempre engancha esa fuente y PipeWire le enchufa el micro por defecto (--plan-projectm FICHERO: el de ese fichero,
+# para las pruebas). Saca el plan, «+» o «-», origen y destino
+# separados por tabuladores: a sus entradas (NODO:input_*, ESTUDIO_DIRECTO_PROJECTM, por defecto projectMSDL) llega
+# FUENTE:capture_FL a la FL, FR a la FR, y las dos a una MONO; cualquier otra cosa, fuera.
+plan_projectm() {
+  awk -v nodo="${ESTUDIO_DIRECTO_PROJECTM:-projectMSDL}" -v f="$fuente" '
+    /^[^ \t]/ { p = $0; if (index(p, nodo ":input_") == 1) puertos[p] = 1; next }
+    /\|<-/ { o = $0; sub(/^[ \t]*\|<-[ \t]*/, "", o); if (index(p, nodo ":input_") == 1) hay[o "\t" p] = 1 }
+    END {
+      for (p in puertos) {
+        n = 0
+        if (p ~ /_FL$/) quiero[++n] = f ":capture_FL"
+        else if (p ~ /_FR$/) quiero[++n] = f ":capture_FR"
+        else { quiero[++n] = f ":capture_FL"; quiero[++n] = f ":capture_FR" }
+        for (i = 1; i <= n; i++) { bueno[quiero[i] "\t" p] = 1; if (!((quiero[i] "\t" p) in hay)) print "+\t" quiero[i] "\t" p }
+      }
+      for (k in hay) if (!(k in bueno)) print "-\t" k
+    }'
+}
+
 ensayo="" emitir="" comprobar="" cancion=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ensayo) ensayo=si ;;
     --emitir) emitir=si ;;
     --comprobar) comprobar=si ;;
-    -h | --help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --plan-projectm) plan_projectm < "${2:?uso: --plan-projectm FICHERO (la salida de pw-link -l)}"; exit 0 ;;
+    -h | --help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) uso ;;
     *) cancion=$1 ;;
   esac
@@ -65,6 +96,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$cancion" ] || { [ -f "${ESTUDIO_DATA:-$raiz/.data}/cancion" ] && cancion=$(cat "${ESTUDIO_DATA:-$raiz/.data}/cancion"); }
 if [ -n "$ensayo" ] && [ -n "$emitir" ]; then echo "directo: --ensayo no emite y --emitir sí: uno u otro" >&2; exit 2; fi
+case $preset_s in ''|*[!0-9]*|0) echo "directo: ESTUDIO_DIRECTO_PRESET_S tiene que ser un número de segundos (no «$preset_s»)" >&2; exit 2 ;; esac
 
 # La calidad de la emisión (ESTUDIO_DIRECTO_CALIDAD): la pantalla del directo es de 1080 y OBS la escala. Por defecto
 # 720p a 3000 kbps (que el sonido llegue aunque la conexión de quien lo ve vaya justa); el audio, AAC a 160 kbps. Los
@@ -263,6 +295,10 @@ if [ -n "$comprobar" ]; then
     else echo "directo: servicio de OBS: Twitch, sin clave (se escribe en OBS)"; fi
   fi
   echo "directo: OBS se abriría con: $(argumentos_obs | paste -sd " ")"
+  echo "directo: projectM se abriría con: $(argumentos_projectm | paste -sd " ") (y oyendo solo $fuente)"
+  np=$(find "${ESTUDIO_PROJECTM_PRESETS:-/no-hay}" -name '*.milk' 2>/dev/null | wc -l)
+  if [ "$np" -gt 0 ]; then echo "directo: projectM: $np presets en $ESTUDIO_PROJECTM_PRESETS, uno cada $preset_s s"
+  else echo "directo: projectM: no hay presets en «${ESTUDIO_PROJECTM_PRESETS:-}» (solo enseñaría el logo)"; mal=1; fi
   if [ -n "$emitir" ]; then echo "directo: --emitir: OBS empieza a emitir solo al abrirse (--startstreaming)"
   else echo "directo: sin --emitir: el botón de emitir lo pulsa quien emite"; fi
   echo "directo: la configuración de OBS, en .data/directo/obs (no en ~/.config/obs-studio); las grabaciones, en video/"
@@ -352,10 +388,26 @@ DISPLAY=$pantalla ESTUDIO_DATOS="$datos/editor" ESTUDIO_VIGILA_CANCION="${ESTUDI
   --eval "(progn (set-face-attribute 'default nil :height $letra) (global-auto-revert-mode 1))" \
   ${cancion:+"$cancion"} >"$datos/editor.log" 2>&1 &
 pids+=($!); ed=$!
-# projectM, con la fuente del directo por su descripción (-d): sin ella, SDL (por PipeWire) coge el micro por defecto,
-# y PULSE_SOURCE no le hace nada.
-DISPLAY=$pantalla XDG_CONFIG_HOME="$datos/projectm" projectMSDL -d "$descripcion" --width 640 --height 540 >"$datos/projectm.log" 2>&1 &
+# projectM, con los presets del flake y la fuente del directo por su descripción (-d). Con eso no basta: SDL (por
+# PipeWire) a veces coge el micro por defecto, y PULSE_SOURCE no le hace nada. Así que, como a la fuente, sus cables los
+# vigila un bucle: solo estudio-directo, y lo demás, fuera (plan_projectm).
+mapfile -t pm_args < <(argumentos_projectm)
+DISPLAY=$pantalla XDG_CONFIG_HOME="$datos/projectm" projectMSDL "${pm_args[@]}" >"$datos/projectm.log" 2>&1 &
 pids+=($!); pm=$!
+cables_projectm() {
+  local signo a b
+  while kill -0 "$pm" 2>/dev/null; do
+    while IFS=$'\t' read -r signo a b; do
+      case "$signo" in
+        +) pw-link "$a" "$b" >/dev/null 2>&1 && echo "directo: projectM oye $a" ;;
+        -) pw-link -d "$a" "$b" >/dev/null 2>&1 && echo "directo: le quito a projectM un cable que no es del directo: $a -> $b" ;;
+      esac
+    done < <(pw-link -l 2>/dev/null | plan_projectm)
+    sleep 2
+  done
+}
+cables_projectm >"$datos/projectm-cables.log" 2>&1 &
+pids+=($!)
 sed "s|^source = .*|source = $fuente|" "$ESTUDIO_CAVA_CONF" > "$datos/cava.conf"
 DISPLAY=$pantalla xterm -bg black -fg white -fa Monospace -fs 12 -geometry 80x24 -e cava -p "$datos/cava.conf" \
   >"$datos/cava.log" 2>&1 &

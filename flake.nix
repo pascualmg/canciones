@@ -249,6 +249,8 @@
             ESTUDIO_OBS = "${pkgs.obs-studio}/bin/obs";
             ESTUDIO_OBS_PLUGINS = "${pkgs.obs-studio}/lib/obs-plugins";
             ESTUDIO_OBS_VERSION = pkgs.obs-studio.version;
+            # Los presets de projectM (los de projectm_3, LGPL; projectMSDL no trae ninguno: sin ellos, solo el logo).
+            ESTUDIO_PROJECTM_PRESETS = "${pkgs.projectm_3}/share/projectM/presets";
             ESTUDIO_ESCENAS = ./estudio/directo/escenas.json;
             ESTUDIO_EDITOR = "${editor}/bin/editor";
             ESTUDIO_CAVA_CONF = ./estudio/cava.conf;
@@ -648,6 +650,29 @@
             if grep -q CLAVE-DE-MENTIRA $TMPDIR/c; then echo "directo: la clave sale en la salida"; exit 1; fi
             if ESTUDIO_DIRECTO_CALIDAD=4k $d --comprobar > /dev/null 2>&1; then echo "directo: acepta 4k"; exit 1; fi
             if $d --comprobar --ensayo --emitir > /dev/null 2>&1; then echo "directo: acepta --ensayo con --emitir"; exit 1; fi
+            # projectM: con los presets del flake (si no, solo el logo), en orden aleatorio, cada 20 s
+            # (ESTUDIO_DIRECTO_PRESET_S lo cambia); y oyendo solo la fuente del directo: el plan de cables, con listas
+            # de «pw-link -l» de mentira, quita el micro que PipeWire le enchufa y le pone estudio-directo.
+            grep -q "^directo: projectM se abriría con: .*--presetPath=/nix/store/[^ ]*/share/projectM/presets .*--shuffleEnabled=1 --presetDuration=20 " $TMPDIR/a ||
+              { echo "directo: projectM sin presets, sin aleatorio o sin 20 s"; exit 1; }
+            grep -q "^directo: projectM: [1-9][0-9]* presets en /nix/store/" $TMPDIR/a || { echo "directo: no hay presets de projectM"; exit 1; }
+            ESTUDIO_DIRECTO_PRESET_S=45 $d --comprobar > $TMPDIR/p45; grep -q -- "--presetDuration=45 " $TMPDIR/p45 || { echo "directo: ESTUDIO_DIRECTO_PRESET_S no cambia la duración"; exit 1; }
+            if ESTUDIO_DIRECTO_PRESET_S=mucho $d --comprobar > /dev/null 2>&1; then echo "directo: acepta una duración que no es un número"; exit 1; fi
+            T=$'\t'
+            printf '%s\n' 'estudio-directo:capture_FL' 'estudio-directo:capture_FR' 'alsa_input.usb-Micro:capture_MONO' \
+              '  |-> projectMSDL:input_MONO' 'projectMSDL:input_MONO' '  |<- alsa_input.usb-Micro:capture_MONO' > $TMPDIR/mono.txt
+            $d --plan-projectm $TMPDIR/mono.txt | sort > $TMPDIR/mono.plan
+            printf '%s\n' "+''${T}estudio-directo:capture_FL''${T}projectMSDL:input_MONO" "+''${T}estudio-directo:capture_FR''${T}projectMSDL:input_MONO" \
+              "-''${T}alsa_input.usb-Micro:capture_MONO''${T}projectMSDL:input_MONO" | sort > $TMPDIR/mono.espera
+            cmp -s $TMPDIR/mono.plan $TMPDIR/mono.espera || { echo "directo: plan de projectM (mono, con el micro enchufado):"; cat $TMPDIR/mono.plan; exit 1; }
+            printf '%s\n' 'estudio-directo:capture_FL' '  |-> projectMSDL:input_FL' 'estudio-directo:capture_FR' 'projectMSDL:input_FL' \
+              '  |<- estudio-directo:capture_FL' 'projectMSDL:input_FR' > $TMPDIR/estereo.txt
+            [ "$($d --plan-projectm $TMPDIR/estereo.txt)" = "+''${T}estudio-directo:capture_FR''${T}projectMSDL:input_FR" ] ||
+              { echo "directo: plan de projectM (estéreo):"; $d --plan-projectm $TMPDIR/estereo.txt; exit 1; }
+            printf '%s\n' 'estudio-directo:capture_FL' '  |-> projectMSDL:input_MONO' 'estudio-directo:capture_FR' '  |-> projectMSDL:input_MONO' \
+              'projectMSDL:input_MONO' '  |<- estudio-directo:capture_FL' '  |<- estudio-directo:capture_FR' > $TMPDIR/bien.txt
+            [ -z "$($d --plan-projectm $TMPDIR/bien.txt)" ] || { echo "directo: toca cables que ya están bien"; exit 1; }
+            echo "directo: projectM, con presets del flake cada 20 s, y oyendo solo estudio-directo (el micro, fuera)"
             cat $TMPDIR/a $TMPDIR/b $TMPDIR/c > $out
           '';
           # Los platos (estudio/plato.sh): el a, el estudio de siempre; el b, +100 en cada puerto, su carpeta y «-b» en
