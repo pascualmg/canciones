@@ -1,0 +1,27 @@
+-- La nave despega (base de λAMBDA, 21-dic-2026)
+--
+-- La base con la que se recuperó el vuelo en la primera sesión de λAMBDA, después de perder el flow buscando un
+-- chirrido. Techno oscuro a 132 BPM, en Si bemol menor (i–VI–III–VII): el ácido de siempre con el techo del filtro
+-- en 800 Hz, el bombo con su retumbe, un acorde de dub y un piano oscuro. Ni un supersaw: chirrían en cascos.
+--
+-- Se toca con: nix run .#tocar -- tidal/la-nave-despega.tidal
+
+hush
+
+setcps (132/60/4)
+
+d1 $ s "909*4" # orbit 1 # gain 1.15 # shape 0.25 # lpf 3000 # legato 0.5
+
+d7 $ s "~ 909 909 909" # gain 0.7 # lpf 160 # shape 0.45 # room 0.5 # size 0.9 # orbit 4
+
+d2 $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.42 # hpf 6000 # lpf 8500 # pan 0.55
+
+d16 $ s "~ ~ sd:2 ~" # gain 0.45 # lpf 2000 # room 0.4 # size 0.7 # orbit 10
+
+d3 $ every 4 (0.0625 <~) $ n ("<[0 0 12 0 1 0 13 0 0 12 0 0 7 0 1 13] [0 0 12 0 1 0 13 0 0 12 0 0 5 3 1 0]>" - 14) # s "supersquare" # legato 0.6 # sustain 0.12 # gain "[0.9 0.7 0.8 0.7 0.9 0.7 0.8 0.7]*2" # lpf (slow 8 $ range 200 800 $ (sine * sine)) # resonance 0.3 # shape 0.3 # delay 0.3 # delaytime (3/16) # delayfeedback 0.4 # orbit 2
+
+d14 $ slow 2 $ n ("<-38 -42 -47 -40>" + "[0 ~ 12 0]*4") # s "bajogm" # legato 0.6 # gain 0.75
+
+d11 $ slow 2 $ n "~ [-14,-11,-7] ~ ~" # s "superpwm" # sustain 0.4 # gain 0.5 # lpf 900 # room 0.5 # size 0.85 # delay 0.6 # delaytime (3/8) # delayfeedback 0.6 # pan 0.6 # orbit 8
+
+p "piano" $ slow 2 $ n (toScale [0,2,3,5,7,8,10] ("<0 -2 -5 -1>" + "[0 ~ 4 ~ 2 ~ 4 7]") - 2) # s "superpiano" # velocity 0.55 # gain 0.9 # lpf 2500 # room 0.6 # size 0.9 # delay 0.3 # delaytime (3/8) # delayfeedback 0.35 # orbit 15
