@@ -16,6 +16,18 @@
 (defface lambda-vivo-calla (quote ((t :foreground "#4a4a4a" :slant italic))) "Capa callada en este compás.")
 (defface lambda-vivo-nota (quote ((t :background "#f59e0b" :foreground "black" :weight bold))) "La nota que suena ahora (como en Strudel).")
 (defvar-local lambda-vivo--notas-ovs nil)
+(defvar-local lambda-vivo--brillo (make-hash-table :test (quote equal))
+  "Posición de nota → última vez que sonó (float-time), para la estela.")
+(defvar lambda-vivo-estela 0.25 "Segundos que una nota sigue marcada (subrayada) después de sonar.")
+(defvar lambda-vivo-colores
+  '("#f59e0b" "#22d3ee" "#a3e635" "#f472b6" "#c084fc" "#fb7185" "#facc15" "#34d399")
+  "Un color por capa (d1, d2…, por turno), para distinguir qué capa toca cada nota.")
+
+(defun lambda-vivo--color-capa (inicio)
+  "Color de la capa cuya línea empieza por INICIO (\"d3 $ …\" → el tercero)."
+  (let ((n (if (string-match "\\`d\\([0-9]+\\)" inicio) (string-to-number (match-string 1 inicio))
+             (abs (sxhash inicio)))))
+    (nth (mod (max 0 (1- n)) (length lambda-vivo-colores)) lambda-vivo-colores)))
 (defvar-local lambda-vivo--timer-notas nil)
 
 (defun lambda-vivo--notas (buf)
@@ -27,19 +39,30 @@
             (mapc (function delete-overlay) lambda-vivo--notas-ovs) (setq lambda-vivo--notas-ovs nil)
             (when (and (file-exists-p f) buffer-file-name
                        (string-suffix-p ".data/jam-cambio.tidal" buffer-file-name))
-              (dolist (l (split-string (with-temp-buffer (insert-file-contents f) (buffer-string)) "\n" t))
-                (let ((v (mapcar (function string-to-number) (split-string l " " t))))
-                  (when (= (length v) 4)
-                    (save-excursion
-                      (goto-char (point-min))
-                      (when (zerop (forward-line (1- (nth 1 v))))
-                        (let* ((lb (line-beginning-position)) (le (line-end-position))
-                               (a (min le (+ lb (1- (nth 0 v))))) (b (min le (+ lb (1- (nth 2 v))))))
-                          (when (< a b)
-                            (let ((ov (make-overlay a b)))
-                              (overlay-put ov (quote face) (quote lambda-vivo-nota))
-                              (overlay-put ov (quote priority) 100)
-                              (push ov lambda-vivo--notas-ovs)))))))))))
+              (let ((ahora (float-time)))
+                ;; Lo que suena ahora se apunta con su hora; lo que acaba de sonar se queda un rato con estela.
+                (dolist (l (split-string (with-temp-buffer (insert-file-contents f) (buffer-string)) "\n" t))
+                  (let ((v (mapcar (function string-to-number) (split-string l " " t))))
+                    (when (= (length v) 4) (puthash v ahora lambda-vivo--brillo))))
+                (maphash
+                 (lambda (v visto)
+                   (let ((edad (- ahora visto)))
+                     (if (> edad lambda-vivo-estela) (remhash v lambda-vivo--brillo)
+                       (save-excursion
+                         (goto-char (point-min))
+                         (when (zerop (forward-line (1- (nth 1 v))))
+                           (let* ((lb (line-beginning-position)) (le (line-end-position))
+                                  (a (min le (+ lb (1- (nth 0 v))))) (b (min le (+ lb (1- (nth 2 v))))))
+                             (when (< a b)
+                               (let ((ov (make-overlay a b))
+                                     (color (lambda-vivo--color-capa (buffer-substring lb (min le (+ lb 12))))))
+                                 (overlay-put ov (quote face)
+                                              (if (< edad 0.01)
+                                                  (list :background color :foreground "black" :weight 'bold)
+                                                (list :foreground color :weight 'bold :underline color)))
+                                 (overlay-put ov (quote priority) 100)
+                                 (push ov lambda-vivo--notas-ovs)))))))))
+                 lambda-vivo--brillo))))
         (error (message "lambda-vivo notas: %S" err))))))
 
 (defun lambda-vivo--mascara (txt)

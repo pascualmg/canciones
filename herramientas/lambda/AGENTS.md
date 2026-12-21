@@ -72,7 +72,7 @@ línea `-- Intro 16 · A 16 · …` de la cabecera) y barra de progreso. Lee `.d
    `.data/lambda/envio.tidal`; el `.#check` se pasa sobre el original.
 2. `lambda vivo` (una vez por arranque del panel) mete en el Tidal del panel el hilo de `vivo.ghci`: cada 40 ms pregunta
    qué eventos suenan en este instante (respetando mute y solo) y escribe sus posiciones en `.data/lambda/sonando`.
-3. `lambda-vivo.el` lee ese fichero cada 50 ms e ilumina en naranja esas notas en `.data/jam-cambio.tidal` (el fichero
+3. `lambda-vivo.el` lee ese fichero cada 50 ms e ilumina esas notas, con un color por capa (d1 naranja, d2 cian, d3 lima…) y una estela subrayada de 0,25 s (`lambda-vivo-estela`) al acabar, en `.data/jam-cambio.tidal` (el fichero
    que se mandó). Las posiciones son del fichero enviado: hay que mirar ese, no la canción original.
 
 Medido en Tidal 1.10: en `"a [b c]"` la `a` es la columna 1 y la línea 1, y `deltaContext x y` les suma `x` e `y`.
