@@ -11,3 +11,7 @@ default (Rational, Integer, Double, Pattern String)
 -- dice igual «Listening for external controls»: no es verdad, no abre ningún puerto.
 tidalInst <- mkTidalWith [] (defaultConfig {cCtrlListen = False, cEnableLink = False})
 instance Tidally where tidal = tidalInst
+-- Las capas (calla, soloEstas, todoSuena): las mismas que en boot-tidal.ghci, para que un cambio que las use pase .#check.
+calla ids = streamMutes tidalInst ids
+soloEstas ids = streamUnsoloAll tidalInst >> mapM_ (streamSolo tidalInst) ids
+todoSuena = streamUnmuteAll tidalInst >> streamUnsoloAll tidalInst

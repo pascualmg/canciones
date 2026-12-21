@@ -13,3 +13,12 @@ estudioQuantum <- estudioNumero "ESTUDIO_LINK_QUANTUM" 4 :: IO Double
 estudioLink <- (== Just "1") <$> EstudioEntorno.lookupEnv "ESTUDIO_LINK"
 tidalInst <- mkTidalWith [(superdirtTarget {oLatency = 0.05, oAddress = "127.0.0.1", oPort = estudioPuerto, oBusPort = Just estudioPuertoScsynth}, [superdirtShape])] (defaultConfig {cCtrlPort = estudioPuertoTidal, cEnableLink = estudioLink, cQuantum = realToFrac estudioQuantum})
 putStrLn ("estudio: Tidal manda a SuperDirt en " ++ show estudioPuerto ++ ", controles en " ++ show estudioPuertoTidal ++ (if estudioLink then ", con Link (quantum " ++ show estudioQuantum ++ ")" else ", sin Link"))
+-- Capas, para aislar un chirrido sin quitar nada a ciegas. De Tidal: mute "bajo", unmute "bajo", solo "bajo",
+-- unsolo "bajo", unmuteAll y unsoloAll (con d1…d16, el número: mute 1). Y estas tres (las mismas en silencio.ghci):
+--   calla ["bajo", "hats"]       silencia esas capas de golpe
+--   soloEstas ["bajo", "bombo"]  suenan solo esas (quita los solos de antes)
+--   todoSuena                    quita todos los mute y los solo
+-- Un mute o un solo sigue aunque la capa se vuelva a mandar: se quita con unmute, unsolo o todoSuena.
+calla ids = streamMutes tidalInst ids
+soloEstas ids = streamUnsoloAll tidalInst >> mapM_ (streamSolo tidalInst) ids
+todoSuena = streamUnmuteAll tidalInst >> streamUnsoloAll tidalInst
