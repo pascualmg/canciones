@@ -8,6 +8,7 @@
 #   lambda todo-suena                       quita mutes y solos
 #   lambda tempo BPM                        cambia el tempo (guarda: en directo, entre 125 y 150)
 #   lambda subida                           se va el bombo y entra un redoble que acelera (8 compases)
+#   lambda vivo                             arranca el «qué nota suena» para lambda-vivo.el
 #   lambda estado                           BPM, compás, capas y frecuencia del motor
 #   lambda grabar FICHERO.wav | parar-grabar
 #   lambda emitir | cerrar                  directo en Twitch (escritorio 7) y cierre limpio
@@ -17,6 +18,7 @@
 set -euo pipefail
 raiz=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 cd "$raiz"
+aqui=$(dirname "$(readlink -f "$0")")
 est=.data/lambda; mkdir -p "$est"
 cambio=.data/jam-cambio.tidal
 
@@ -31,7 +33,9 @@ mandar() {
   local f=$1
   local out; out=$(nix run .#check -- "$f" 2>&1 || true)
   grep -q "evalúa" <<<"$out" || { echo "$out" >&2; die "el cambio no evalúa: no mando nada"; }
-  nix run .#tocar -- "$f" </dev/null >/dev/null 2>&1 || die "tocar falló"
+  # Lo que se manda lleva marcadas las posiciones de cada cadena (para ver en Emacs la nota que suena).
+  local env="$est/envio.tidal"; "$aqui/marca-posiciones.pl" < "$f" > "$env"
+  nix run .#tocar -- "$env" </dev/null >/dev/null 2>&1 || die "tocar falló"
 }
 
 # Guardas musicales sobre el texto del cambio (lecciones de las jams; ver AGENTS.md).
@@ -61,8 +65,8 @@ case "$verbo" in
     [ -n "$sub" ] || die "tocar necesita -s \"subtítulo\": cada cambio se explica en pantalla"
     lineas=$(echo "$sub" | fold -s -w 80 | wc -l)
     [ "$lineas" -le 3 ] || die "el subtítulo ocupa $lineas líneas de 80; como mucho 3 (con más tapa media pantalla)"
-    cuerpo=$(mktemp); if [ -n "$src" ]; then grep -v '^-- ' "$src" > "$cuerpo"; else grep -v '^-- ' > "$cuerpo"; fi
-    { echo "-- ═══ λAMBDA · en directo · $(date +%H:%M) ═══"; echo "--"; echo "$sub" | fold -s -w 80 | sed 's/^/-- /'; echo "--"; echo; sed '/./,$!d' "$cuerpo"; } > "$cambio"
+    cuerpo=$(mktemp); if [ -n "$src" ]; then grep -vE '^-- ' "$src" > "$cuerpo" || true; grep -E '^-- [^ ]+ [0-9]+ · ' "$src" | head -1 > "$cuerpo.sec" || true; else grep -v '^-- ' > "$cuerpo"; : > "$cuerpo.sec"; fi
+    { echo "-- ═══ λAMBDA · en directo · $(date +%H:%M) ═══"; echo "--"; echo "$sub" | fold -s -w 80 | sed 's/^/-- /'; cat "$cuerpo.sec"; echo "--"; echo; sed '/./,$!d' "$cuerpo"; } > "$cambio"; rm -f "$cuerpo.sec"
     rm -f "$cuerpo"
     guardas "$cambio"
     mandar "$cambio"
@@ -86,6 +90,10 @@ case "$verbo" in
     t=$(mktemp --suffix=.tidal)
     printf '%s\n\n%s\n' 'p "redoble" $ s "sd*<4 4 8 8 16 16 32 32>" # gain (slow 8 $ range 0.4 0.85 saw) # lpf (slow 8 $ range 800 2500 saw) # room 0.25 # orbit 11' 'calla ["1", "bombo"]' > "$t"
     mandar "$t"; rm -f "$t"; echo "subida: redoble en marcha; la explosión con «lambda tocar» y después «lambda todo-suena»" ;;
+  vivo)
+    # Arranca en el Tidal del panel el hilo que cuenta qué notas suenan (una vez por arranque del panel).
+    t=$(mktemp --suffix=.tidal); { cat "$aqui/vivo.ghci"; echo; echo "lambdaVivo \"$raiz/$est/sonando\""; } > "$t"
+    nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1; rm -f "$t"; echo "vivo: Tidal escribe en $est/sonando lo que suena" ;;
   estado)
     awk '{printf "compás %d · %.0f BPM\n", $1, $2*60*4}' .data/compas
     hz=$(grep -oE 'sample rate = [0-9]+' .data/dev.log | tail -1 | grep -oE '[0-9]+$' || true); echo "motor: ${hz:-?} Hz"

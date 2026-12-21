@@ -1,0 +1,20 @@
+-- lambda vivo: cada 40 ms escribe en LAMBDA_SONANDO qué notas suenan AHORA y dónde están en el fichero (línea y
+-- columnas: «x y x' y'», de las cadenas marcadas con deltaContext por marca-posiciones.pl). Lo lee lambda-vivo.el.
+-- Usa los nombres que ya importa estudio/boot-tidal.ghci (EstudioT, EstudioM, EstudioMapa, EstudioHilo…).
+:{
+lambdaVivoEscribe f = do
+  ahora <- streamGetNow tidalInst
+  capas <- EstudioM.readMVar (EstudioT.sPMapMV tidalInst)
+  let hayMuchas = any EstudioT.psSolo (EstudioMapa.elems capas)
+      suena ps = not (EstudioT.psMute ps) && (not hayMuchas || EstudioT.psSolo ps)
+      evs = concat [ queryArc (EstudioT.psPattern ps) (Arc ahora (ahora + 0.001)) | ps <- EstudioMapa.elems capas, suena ps ]
+      ahoraSuena e = maybe False (\w -> start w <= ahora && ahora < stop w) (whole e)
+      lineas = [ unwords (map show [x, y, x', y']) | e <- evs, ahoraSuena e, ((x, y), (x', y')) <- contextPosition (context e) ]
+  writeFile (f ++ ".nuevo") (unlines lineas)
+  EstudioDir.renameFile (f ++ ".nuevo") f
+:}
+:{
+lambdaVivo f = EstudioHilo.forkIO $ sequence_ $ repeat $ do
+  _ <- EstudioError.try (lambdaVivoEscribe f) :: IO (Either EstudioError.SomeException ())
+  EstudioHilo.threadDelay 40000
+:}

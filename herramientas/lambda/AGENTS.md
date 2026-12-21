@@ -63,3 +63,16 @@ línea `-- Intro 16 · A 16 · …` de la cabecera) y barra de progreso. Lee `.d
   nada (por no hacerlo, el primer intento se quedó en un bucle infinito).
 - Pruébalo antes en un Emacs aparte: `emacs -Q --batch -l lambda-vivo.el --eval … </dev/null` (sin `</dev/null`, el
   modo batch espera la entrada y parece colgado).
+
+### Nota a nota, como Strudel
+
+1. `lambda tocar` no manda el cambio tal cual: `marca-posiciones.pl` envuelve cada cadena de mini-notación en
+   `(deltaContext COL LINEA "…")`, así Tidal sabe en qué línea y columna del fichero está cada nota. No toca
+   comentarios, el nombre de `p "capa"` ni las cadenas de listas (`calla ["bajo"]`). Lo marcado va a
+   `.data/lambda/envio.tidal`; el `.#check` se pasa sobre el original.
+2. `lambda vivo` (una vez por arranque del panel) mete en el Tidal del panel el hilo de `vivo.ghci`: cada 40 ms pregunta
+   qué eventos suenan en este instante (respetando mute y solo) y escribe sus posiciones en `.data/lambda/sonando`.
+3. `lambda-vivo.el` lee ese fichero cada 50 ms e ilumina en naranja esas notas en `.data/jam-cambio.tidal` (el fichero
+   que se mandó). Las posiciones son del fichero enviado: hay que mirar ese, no la canción original.
+
+Medido en Tidal 1.10: en `"a [b c]"` la `a` es la columna 1 y la línea 1, y `deltaContext x y` les suma `x` e `y`.

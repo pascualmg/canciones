@@ -10,9 +10,36 @@
 (defvar lambda-vivo-raiz nil "Raíz del repo de canciones (donde está .data/compas).")
 (defvar-local lambda-vivo--timer nil)
 (defvar-local lambda-vivo--ovs nil)
+(defvar-local lambda-vivo--pulso nil "Alterna en cada vuelta del temporizador: el latido.")
 
-(defface lambda-vivo-suena '((t :background "#1d3b2a" :extend t)) "Capa que suena en este compás.")
-(defface lambda-vivo-calla '((t :foreground "#555555")) "Capa callada en este compás.")
+(defface lambda-vivo-suena (quote ((t :background "#14532d" :foreground "#e8ffe8" :weight bold :extend t))) "Capa que suena en este compás.")
+(defface lambda-vivo-calla (quote ((t :foreground "#4a4a4a" :slant italic))) "Capa callada en este compás.")
+(defface lambda-vivo-nota (quote ((t :background "#f59e0b" :foreground "black" :weight bold))) "La nota que suena ahora (como en Strudel).")
+(defvar-local lambda-vivo--notas-ovs nil)
+(defvar-local lambda-vivo--timer-notas nil)
+
+(defun lambda-vivo--notas (buf)
+  "Ilumina las notas que suenan ahora, según .data/lambda/sonando (lo escribe el hilo de vivo.ghci)."
+  (when (buffer-live-p buf)
+    (with-current-buffer buf
+      (condition-case err
+          (let ((f (expand-file-name ".data/lambda/sonando" lambda-vivo-raiz)))
+            (mapc (function delete-overlay) lambda-vivo--notas-ovs) (setq lambda-vivo--notas-ovs nil)
+            (when (file-exists-p f)
+              (dolist (l (split-string (with-temp-buffer (insert-file-contents f) (buffer-string)) "\n" t))
+                (let ((v (mapcar (function string-to-number) (split-string l " " t))))
+                  (when (= (length v) 4)
+                    (save-excursion
+                      (goto-char (point-min))
+                      (when (zerop (forward-line (1- (nth 1 v))))
+                        (let* ((lb (line-beginning-position)) (le (line-end-position))
+                               (a (min le (+ lb (1- (nth 0 v))))) (b (min le (+ lb (1- (nth 2 v))))))
+                          (when (< a b)
+                            (let ((ov (make-overlay a b)))
+                              (overlay-put ov (quote face) (quote lambda-vivo-nota))
+                              (overlay-put ov (quote priority) 100)
+                              (push ov lambda-vivo--notas-ovs)))))))))))
+        (error (message "lambda-vivo notas: %S" err))))))
 
 (defun lambda-vivo--mascara (txt)
   "Lista de booleanos de la máscara TXT (\"t!8 f!16 t\")."
@@ -64,14 +91,16 @@
              (total (lambda-vivo--total)))
         (when c
           (let ((k (if (> total 0) (mod c total) c)))
-            (mapc #'delete-overlay lambda-vivo--ovs) (setq lambda-vivo--ovs nil)
+            (mapc (function delete-overlay) lambda-vivo--ovs) (setq lambda-vivo--ovs nil lambda-vivo--pulso (not lambda-vivo--pulso))
             (save-excursion
               (goto-char (point-min))
               (while (re-search-forward "^\\(d[0-9]+\\|p \"[^\"]+\"\\) \\$" nil t)
                 (let* ((ini (line-beginning-position)) (fin (line-end-position))
                        (ov (make-overlay ini (1+ fin))))
-                  (overlay-put ov 'face (if (lambda-vivo--activa-p (buffer-substring ini fin) k)
-                                            'lambda-vivo-suena 'lambda-vivo-calla))
+                  (let ((on (lambda-vivo--activa-p (buffer-substring ini fin) k)))
+                    (overlay-put ov (quote face) (if on (quote lambda-vivo-suena) (quote lambda-vivo-calla)))
+                    (overlay-put ov (quote before-string)
+                                 (if on (propertize (if lambda-vivo--pulso "▶▶ " "▷▷ ") (quote face) (quote lambda-vivo-suena)) "   ")))
                   (push ov lambda-vivo--ovs))))
             (let* ((ancho 40) (lleno (if (> total 0) (/ (* ancho k) total) 0)))
               (setq header-line-format
@@ -86,9 +115,12 @@
   (setq lambda-vivo-raiz (or raiz lambda-vivo-raiz (locate-dominating-file default-directory ".data")))
   (if lambda-vivo--timer
       (progn (cancel-timer lambda-vivo--timer) (setq lambda-vivo--timer nil)
+             (when lambda-vivo--timer-notas (cancel-timer lambda-vivo--timer-notas) (setq lambda-vivo--timer-notas nil))
+             (mapc (function delete-overlay) lambda-vivo--notas-ovs) (setq lambda-vivo--notas-ovs nil)
              (mapc #'delete-overlay lambda-vivo--ovs) (setq lambda-vivo--ovs nil header-line-format nil))
     (let ((buf (current-buffer)))
-      (setq lambda-vivo--timer (run-with-timer 0 0.5 (lambda () (lambda-vivo--pinta buf)))))))
+      (setq lambda-vivo--timer (run-with-timer 0 0.5 (lambda () (lambda-vivo--pinta buf)))
+            lambda-vivo--timer-notas (run-with-timer 0 0.05 (lambda () (lambda-vivo--notas buf)))))))
 
 (provide 'lambda-vivo)
 ;;; lambda-vivo.el ends here
