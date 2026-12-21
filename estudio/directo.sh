@@ -20,6 +20,11 @@
 # cava escuchan esa misma fuente (a projectM, un bucle le quita cualquier otro cable: PipeWire le enchufaba el micro);
 # projectM, con los presets del flake, en orden aleatorio y uno cada ESTUDIO_DIRECTO_PRESET_S segundos (20).
 #
+# El subtítulo: abajo, en grande, la cabecera del último cambio (la línea «-- ═══ TÍTULO ═══», su explicación en
+# comentarios y una línea «--» que la cierra) de .data/jam-cambio.tidal (ESTUDIO_DIRECTO_SUBTITULO_DE, otro fichero).
+# Cada segundo, si el fichero ha cambiado, se saca a .data/subtitulo.txt (estudio/subtitulo.awk, sin los «--») y OBS
+# lo lee de ahí (una fuente de texto, «Subtítulo»). Sin cabecera, sin subtítulo. «--subtitulo FICHERO» dice qué saldría.
+#
 # La calidad (ESTUDIO_DIRECTO_CALIDAD): 720p por defecto (escalada de la pantalla de 1080) a 3000 kbps, para que el
 # sonido llegue aunque la conexión de quien lo ve vaya justa; 1080p a 6000 o 480p a 1500. Los bitrates, también
 # sueltos: ESTUDIO_DIRECTO_VIDEO_KBPS y ESTUDIO_DIRECTO_AUDIO_KBPS (AAC, 160 por defecto). Keyframe cada 2 s.
@@ -34,7 +39,8 @@
 # .data/directo, fuera de git, con 0600). Este guion nunca la enseña.
 #
 # Nix pone ESTUDIO_OBS, ESTUDIO_OBS_PLUGINS, ESTUDIO_OBS_VERSION, ESTUDIO_ESCENAS, ESTUDIO_EDITOR, ESTUDIO_CAVA_CONF,
-# ESTUDIO_PROJECTM_PRESETS y el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback, pw-link, pactl, jq).
+# ESTUDIO_PROJECTM_PRESETS, ESTUDIO_SUBTITULO_AWK y el PATH (Xvfb, xterm, xdotool, projectMSDL, cava, pw-loopback,
+# pw-link, pactl, jq).
 set -uo pipefail
 # Nada lee de la entrada: lanzado desde un «ssh host bash -s <<EOF», ffmpeg (y otros hijos) se comerían el resto del
 # guion que viene detrás.
@@ -51,6 +57,8 @@ fuente="${ESTUDIO_DIRECTO_FUENTE:-estudio-directo${ESTUDIO_SUFIJO:-}}" descripci
 clave="${ESTUDIO_TWITCH_CLAVE:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-clave}"
 servicio="${ESTUDIO_TWITCH_SERVICIO:-}"
 escenas="${ESTUDIO_DIRECTO_ESCENAS:-$ESTUDIO_ESCENAS}"
+subtitulo_de="${ESTUDIO_DIRECTO_SUBTITULO_DE:-${ESTUDIO_DATA:-$raiz/.data}/jam-cambio.tidal}"
+subtitulo="${ESTUDIO_DATA:-$raiz/.data}/subtitulo.txt"
 ancho=1920 alto=1080
 # projectM: los presets del flake (ESTUDIO_PROJECTM_PRESETS; projectMSDL no trae ninguno y, sin ellos, solo enseña el
 # logo), en orden aleatorio, uno cada ESTUDIO_DIRECTO_PRESET_S segundos (20) con 3 s de transición. Uno por línea.
@@ -88,7 +96,8 @@ while [ $# -gt 0 ]; do
     --emitir) emitir=si ;;
     --comprobar) comprobar=si ;;
     --plan-projectm) plan_projectm < "${2:?uso: --plan-projectm FICHERO (la salida de pw-link -l)}"; exit 0 ;;
-    -h | --help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --subtitulo) awk -f "${ESTUDIO_SUBTITULO_AWK:?se lanza con nix run .#directo}" "${2:?uso: --subtitulo FICHERO}"; exit ;;
+    -h | --help) sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) uso ;;
     *) cancion=$1 ;;
   esac
@@ -123,7 +132,18 @@ codificador() {
 }
 
 # Las escenas para la pantalla PANTALLA (":N"): la plantilla con la pantalla y la fuente de audio puestas.
-escenas_para() { sed -e "s|@PANTALLA@|$1|g" -e "s|@FUENTE@|$fuente|g" "$escenas"; }
+escenas_para() { sed -e "s|@PANTALLA@|$1|g" -e "s|@FUENTE@|$fuente|g" -e "s|@SUBTITULO@|$subtitulo|g" "$escenas"; }
+
+# El subtítulo: cada segundo, la cabecera del cambio (subtitulo_de) y, si es otra, a subtitulo (de una vez, con mv:
+# OBS nunca lee uno a medias). Sin fichero o sin cabecera, vacío.
+subtitulos() {
+  while true; do
+    { [ ! -f "$subtitulo_de" ] || awk -f "$ESTUDIO_SUBTITULO_AWK" "$subtitulo_de"; } > "$subtitulo.nuevo"
+    if cmp -s "$subtitulo.nuevo" "$subtitulo"; then rm -f "$subtitulo.nuevo"
+    else mv "$subtitulo.nuevo" "$subtitulo" && echo "directo: subtítulo: $(head -n 1 "$subtitulo")"; fi
+    sleep 1
+  done
+}
 
 # Que unas escenas valen para el directo: dice cada fuente y sale con 1 si algo falla. La pantalla esperada, $2.
 comprueba_escenas() {
@@ -137,7 +157,8 @@ comprueba_escenas() {
   falta=$(jq -r '[.sources[].name] as $n | .sources[] | select(.id == "scene") | .settings.items[].name |
     select(. as $i | $n | index($i) | not)' "$f")
   [ -z "$falta" ] || { echo "directo: la escena nombra fuentes que no existen: $(tr '\n' ' ' <<< "$falta")"; mal=1; }
-  # Cada tipo de fuente, del OBS del flake (su plugin lo trae); y solo estos tres: la escena, la pantalla y el audio.
+  # Cada tipo de fuente, del OBS del flake (su plugin lo trae); y solo estos: la escena, la pantalla, el audio y el
+  # subtítulo.
   tipos=$(jq -r '.sources[].id' "$f" | sort -u)
   for id in $tipos; do
     case "$id" in
@@ -150,7 +171,11 @@ comprueba_escenas() {
         if grep -qa pulse_input_capture "$ESTUDIO_OBS_PLUGINS/linux-pulseaudio.so" 2>/dev/null; then
           echo "directo: fuente de audio pulse_input_capture: la trae el OBS del flake (linux-pulseaudio)"
         else echo "directo: la fuente pulse_input_capture no está en el OBS del flake"; mal=1; fi ;;
-      *) echo "directo: fuente de tipo $id: el directo no la admite (solo la pantalla del directo y el audio del limitador)"; mal=1 ;;
+      text_ft2_source)
+        if grep -qa text_ft2_source "$ESTUDIO_OBS_PLUGINS/text-freetype2.so" 2>/dev/null; then
+          echo "directo: fuente de texto text_ft2_source: la trae el OBS del flake (text-freetype2)"
+        else echo "directo: la fuente text_ft2_source no está en el OBS del flake"; mal=1; fi ;;
+      *) echo "directo: fuente de tipo $id: el directo no la admite (solo la pantalla del directo, el audio del limitador y el subtítulo)"; mal=1 ;;
     esac
   done
   # Audio: solo la fuente del limitador. Ni el audio del escritorio ni el micro (los globales de OBS), ni otra entrada.
@@ -174,6 +199,12 @@ comprueba_escenas() {
     fi
   done < <(jq -r '.sources[] | select(.id == "xshm_input") |
     [.name, (.settings.advanced // false), (.settings.server // ""), (.settings | if has("show_cursor") then .show_cursor else true end)] | map(tostring) | @tsv' "$f")
+  # Texto: solo el subtítulo, leído de su fichero (nunca un texto fijo escrito en la escena).
+  while IFS=$'\t' read -r nombre de_fichero fichero; do
+    if [ "$de_fichero" = true ] && [ "$fichero" = "$subtitulo" ]; then
+      echo "directo: texto «$nombre»: el subtítulo, de $subtitulo (la cabecera de $subtitulo_de)"
+    else echo "directo: texto «$nombre»: no lee el subtítulo (from_file $de_fichero, «$fichero»)"; mal=1; fi
+  done < <(jq -r '.sources[] | select(.id == "text_ft2_source") | [.name, (.settings.from_file // false), (.settings.text_file // "")] | map(tostring) | @tsv' "$f")
   return $mal
 }
 
@@ -417,6 +448,10 @@ $pm 1280 0 640 540
 $cv 1280 540 640 540" >"$datos/ventanas.log" 2>&1 &
 pids+=($!)
 
+# El subtítulo, antes de abrir OBS: así, al abrirse, su fuente de texto ya tiene fichero.
+subtitulos >"$datos/subtitulo.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 30); do [ -e "$subtitulo" ] && break; sleep 0.1; done
 mkdir -p "$raiz/video"
 cod=$(prepara_obs "$pantalla")
 if ! comprueba_escenas "$obsdir/basic/scenes/Estudio.json" "$pantalla" >"$datos/escenas.log"; then

@@ -2,14 +2,18 @@
   "name": "Estudio",
   "current_scene": "Directo",
   "current_program_scene": "Directo",
-  "scene_order": [{ "name": "Directo" }],
+  "scene_order": [
+    {
+      "name": "Directo"
+    }
+  ],
   "sources": [
     {
       "id": "scene",
       "versioned_id": "scene",
       "name": "Directo",
       "settings": {
-        "id_counter": 2,
+        "id_counter": 3,
         "custom_size": false,
         "items": [
           {
@@ -17,8 +21,14 @@
             "name": "Pantalla del directo",
             "visible": true,
             "locked": true,
-            "pos": { "x": 0.0, "y": 0.0 },
-            "scale": { "x": 1.0, "y": 1.0 },
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
             "rot": 0.0,
             "align": 5,
             "bounds_type": 0
@@ -28,10 +38,33 @@
             "name": "Audio del estudio",
             "visible": true,
             "locked": true,
-            "pos": { "x": 0.0, "y": 0.0 },
-            "scale": { "x": 1.0, "y": 1.0 },
+            "pos": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
             "rot": 0.0,
             "align": 5,
+            "bounds_type": 0
+          },
+          {
+            "id": 3,
+            "name": "Subtítulo",
+            "visible": true,
+            "locked": true,
+            "pos": {
+              "x": 40.0,
+              "y": 1040.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            },
+            "rot": 0.0,
+            "align": 9,
             "bounds_type": 0
           }
         ]
@@ -41,13 +74,42 @@
       "id": "xshm_input",
       "versioned_id": "xshm_input_v2",
       "name": "Pantalla del directo",
-      "settings": { "screen": 0, "show_cursor": false, "advanced": true, "server": "@PANTALLA@" }
+      "settings": {
+        "screen": 0,
+        "show_cursor": false,
+        "advanced": true,
+        "server": "@PANTALLA@"
+      }
     },
     {
       "id": "pulse_input_capture",
       "versioned_id": "pulse_input_capture",
       "name": "Audio del estudio",
-      "settings": { "device_id": "@FUENTE@" }
+      "settings": {
+        "device_id": "@FUENTE@"
+      }
+    },
+    {
+      "id": "text_ft2_source",
+      "versioned_id": "text_ft2_source_v2",
+      "name": "Subtítulo",
+      "settings": {
+        "from_file": true,
+        "text_file": "@SUBTITULO@",
+        "font": {
+          "face": "JetBrains Mono",
+          "style": "Bold",
+          "size": 60,
+          "flags": 1
+        },
+        "word_wrap": true,
+        "custom_width": 1840,
+        "outline": true,
+        "drop_shadow": true,
+        "antialiasing": true,
+        "color1": 4294967295,
+        "color2": 4294967295
+      }
     }
   ],
   "groups": [],

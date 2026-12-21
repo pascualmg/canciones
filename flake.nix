@@ -244,7 +244,7 @@
         # una pantalla X propia (Xvfb) con el editor, projectM y cava, y el audio solo del limitador.
         directo = guion "directo" ./estudio/directo.sh
           [ pkgs.xvfb pkgs.xterm pkgs.xdotool pkgs.projectm-sdl-cpp pkgs.cava pkgs.pipewire pkgs.pulseaudio pkgs.jq
-            pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.findutils pkgs.util-linux ]
+            pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.findutils pkgs.util-linux pkgs.diffutils ]
           {
             ESTUDIO_OBS = "${pkgs.obs-studio}/bin/obs";
             ESTUDIO_OBS_PLUGINS = "${pkgs.obs-studio}/lib/obs-plugins";
@@ -254,6 +254,8 @@
             ESTUDIO_ESCENAS = ./estudio/directo/escenas.json;
             ESTUDIO_EDITOR = "${editor}/bin/editor";
             ESTUDIO_CAVA_CONF = ./estudio/cava.conf;
+            # El subtítulo del directo: la cabecera del último cambio de un jam.
+            ESTUDIO_SUBTITULO_AWK = ./estudio/subtitulo.awk;
             FONTCONFIG_FILE = fuentes;
           };
         grabar = guion "grabar" ./estudio/rec.sh [ pkgs.pipewire pkgs.pipewire.jack pkgs.jack-example-tools pkgs.gnugrep pkgs.gawk pkgs.sox pkgs.coreutils ] {
@@ -637,6 +639,16 @@
             $d --comprobar | tee $TMPDIR/a
             grep -qF "directo: perfil de OBS: OutputCX=1280 OutputCY=720 VBitrate=3000 ABitrate=160" $TMPDIR/a
             grep -qF "directo: sin --emitir: el botón de emitir lo pulsa quien emite" $TMPDIR/a
+            # El subtítulo: OBS lo lee de .data/subtitulo.txt, que es la cabecera del último cambio sin los «--» (y
+            # sin la línea que la cierra ni lo de después).
+            grep -q "^directo: texto «Subtítulo»: el subtítulo, de .*/subtitulo.txt" $TMPDIR/a || { echo "directo: sin subtítulo"; exit 1; }
+            printf '%s\n' '-- ═══ λAMBDA · en directo · 21:05 ═══' '--' '-- Entra el bajo.' '--   Filtro que se abre.' '--' \
+              '-- bajo' 'p "bajo" $ s "x"' > $TMPDIR/cambio.tidal
+            printf '%s\n' 'λAMBDA · en directo · 21:05' 'Entra el bajo.' '  Filtro que se abre.' > $TMPDIR/cambio.espera
+            $d --subtitulo $TMPDIR/cambio.tidal > $TMPDIR/cambio.sale
+            cmp -s $TMPDIR/cambio.sale $TMPDIR/cambio.espera || { echo "directo: subtítulo:"; cat $TMPDIR/cambio.sale; exit 1; }
+            echo 'd1 $ s "bd"' > $TMPDIR/sin.tidal
+            [ -z "$($d --subtitulo $TMPDIR/sin.tidal)" ] || { echo "directo: subtítulo sin cabecera"; exit 1; }
             if grep -q -- "--startstreaming" $TMPDIR/a; then echo "directo: emite sin --emitir"; exit 1; fi
             ESTUDIO_DIRECTO_CALIDAD=1080p $d --comprobar --emitir | tee $TMPDIR/b
             grep -qF "directo: perfil de OBS: OutputCX=1920 OutputCY=1080 VBitrate=6000 ABitrate=160" $TMPDIR/b
