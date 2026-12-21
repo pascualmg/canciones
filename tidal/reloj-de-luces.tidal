@@ -1,0 +1,32 @@
+-- Reloj de luces · λAMBDA · 124 BPM · La menor · 64 compases
+-- Hecha para verse sonar en Emacs: mucha mini-notación, polirritmos y euclidianos, y cada capa de un color.
+-- Arranque 8 · Reloj 16 · Engranajes 16 · Todo 16 · Final 8
+-- 64 compases
+
+setcps (124/60/4)
+
+d1 $ mask "<f!8 t!48 f!8>" $ s "bat-kick-stop(<4 4 5 3>,8,<0 0 2 0>)" # n (irand 5) # gain 1.15 # orbit 1
+
+d2 $ mask "<f!8 t!48 f!8>" $ s "~ bat-snare-center-l ~ [bat-snare-center-r bat-snare-rim-l*2]" # n "<3 1 2 3>" # gain 1.05 # room 0.2 # orbit 2
+
+d3 $ s "bat-hat-closed-l*16" # n "0 1 2 3 4 3 2 1" # gain "0.75 0.45 0.6 0.45" # pan sine
+
+d4 $ mask "<f!24 t!32 f!8>" $ s "bat-hat-open-r(3,8,2)" # n 4 # gain 0.7
+
+d5 $ mask "<f!8 t!56>" $ n ("<-33 -33 -36 -31>" + "[0 0 12 0] [~ 0 12 ~] [0 ~ 0 12] [7 ~ 12 10]") # s "bajogm" # legato 0.5 # gain 0.8
+
+d6 $ n (toScale [0,2,3,5,7,8,10] "{0 2 4 6 7}%16" + "<0 0 -2 2>" - 3) # s "superpiano" # velocity "0.5 0.3 0.4 0.3" # gain 0.7 # lpf 3000 # room 0.4 # pan 0.35 # orbit 6
+
+d7 $ mask "<f!8 t!48 t!8>" $ n (toScale [0,2,3,5,7,8,10] "{4 2 0}%8" + "<0 0 -2 2>" + 4) # s "superpwm" # legato 0.3 # lpf 2200 # gain 0.35 # pan 0.7 # delay 0.3 # delaytime (3/16) # delayfeedback 0.3 # orbit 7
+
+d8 $ mask "<f!24 t!32 f!8>" $ n (toScale [0,2,3,5,7,8,10] "[0 ~ 2 ~ 4 ~ 2 ~] [7 ~ 6 ~ 4 ~ 2 ~]" + "<0 0 -2 2>" + 4) # s "superpiano" # velocity 0.6 # gain 0.75 # room 0.5 # orbit 8
+
+d9 $ slow 2 $ n (toScale [0,2,3,5,7,8,10] ("<0 -2>" + "[0,2,4]") - 3) # s "superpwm" # sustain 7 # lpf 1500 # room 0.8 # gain 0.3 # orbit 9
+
+d10 $ mask "<f!40 t!16 f!8>" $ n (toScale [0,2,3,5,7,8,10] "<[7 6 4 ~ 4 2 ~ ~] [4 ~ 2 0 ~ -1 0 ~]>" + 9) # s "superpiano" # velocity 0.7 # gain 0.8 # room 0.4 # delay 0.25 # delaytime (3/8) # delayfeedback 0.35 # orbit 10
+
+d11 $ mask "<f!56 t!8>" $ s "cp(<3 5>,8)" # gain 0.55 # room 0.5 # speed "<1 0.8>"
+
+d12 $ mask "<f!7 t f!15 t f!15 t f!15 t f!8>" $ s "[bat-snare-center-l*4] [bat-snare-center-r*8]" # n 2 # gain (range 0.5 0.95 saw) # orbit 2
+
+resetCycles
