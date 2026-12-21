@@ -1,0 +1,52 @@
+-- ÁCIDO MINIMAL: jam a lo Plastikman (Richie Hawtin), por un tema suyo que le ha flipado a Pascual. 128 BPM, La menor.
+-- Cecilio, 21-dic-2026.
+-- 96 compases
+--
+-- Minimal techno con acid: casi no pasa nada y eso es lo bonito. Un bombo seco, unos charles, y un bajo que
+-- «habla» porque su filtro se abre y se cierra muy despacio (lo que hacía la TB-303). La misma frase todo el rato;
+-- lo que cambia es el filtro, el eco y lo que entra y sale.
+--
+--   0-15   PULSO: solo bombo y charles, seco
+--   16-47  EL ÁCIDO: entra el bajo, filtro cerrado, y se va abriendo
+--   48-55  SUSPENSIÓN: se va el bombo; el ácido solo, con eco y resonancia
+--   56-95  TODO: vuelve el bombo con palmas y un golpe metálico; el filtro respira
+
+hush
+
+setcps (128/60/4)
+
+let total = 96 :: Int
+    tramo a b = cat [pure (i >= a && i < b) | i <- [0 .. total - 1]] :: Pattern Bool
+    con ts = cat [pure (any (\(a, b) -> i >= a && i < b) ts) | i <- [0 .. total - 1]] :: Pattern Bool
+    seccion = mask
+
+-- Bombo: cuatro negras, seco y corto
+d1 $ seccion (con [(0,48),(56,96)]) $ s "909*4" # orbit 1 # gain 1.1 # lpf 4000 # legato 0.5
+
+-- Charles: a contratiempo, cerrado, y unos fantasmas que van y vienen
+d2 $ seccion (tramo 0 96) $ stack [s "~ hh ~ hh ~ hh ~ hh" # gain 0.7 # hpf 7000 # pan 0.55,
+                                  degradeBy 0.6 $ s "hh*16" # gain 0.4 # hpf 9000 # pan 0.4]
+
+-- El ácido: la misma frase de 16 semicorcheas, con acentos (más fuerte) y octavas que saltan.
+-- El filtro (lpf) sube y baja en 32 compases: es lo que hace que «hable».
+d3 $ seccion (tramo 16 96)
+   $ n ("[0 0 12 0 3 0 15 0 0 12 0 0 7 0 10 12]" - 15)
+   # s "supersquare" # legato 0.6 # sustain 0.12
+   # gain "[1 0.8 0.9 0.8 1 0.8 0.9 0.8]*2"
+   # lpf (slow 32 $ range 250 2800 $ (sine * sine)) # resonance 0.35
+   # delay 0.25 # delaytime (3/16) # delayfeedback 0.35 # orbit 2
+
+-- En la suspensión, el ácido se queda solo y con más eco
+d4 $ seccion (tramo 48 56)
+   $ n ("[0 ~ 12 ~ 3 ~ 15 ~ 0 ~ 12 ~ 7 ~ 10 ~]" - 15)
+   # s "supersquare" # sustain 0.2 # gain 0.9 # lpf 1800 # resonance 0.45
+   # delay 0.5 # delaytime (3/16) # delayfeedback 0.6 # orbit 3
+
+-- Palmas en el 2 y el 4, y un golpe metálico suelto que da la vuelta (cae cada vez en otro sitio)
+d5 $ seccion (tramo 56 96) $ stack [s "~ cp ~ cp" # gain 0.65 # room 0.2 # hpf 1000,
+                                   (slow 3 "<0 0.25 0.5>" <~) $ s "~ ~ ~ 808cy" # gain 0.5 # hpf 3000 # pan 0.7]
+
+-- El colchón, apenas: una nota grave larga, como un zumbido de máquina
+d6 $ seccion (tramo 56 96) $ slow 2 $ n "-27" # s "superpwm" # sustain 7.5 # gain 0.45 # lpf 500 # room 0.4
+
+resetCycles
