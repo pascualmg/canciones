@@ -2,7 +2,7 @@
 -- Cecilio, 21-dic-2026.
 -- 96 compases
 --
--- Minimal techno con acid: casi no pasa nada y eso es lo bonito. Un bombo seco, unos charles, y un bajo que
+-- Minimal techno con acid, oscuro y con caña: casi no pasa nada y eso es lo bonito. Un bombo seco, unos charles, y un bajo que
 -- «habla» porque su filtro se abre y se cierra muy despacio (lo que hacía la TB-303). La misma frase todo el rato;
 -- lo que cambia es el filtro, el eco y lo que entra y sale.
 --
@@ -21,25 +21,26 @@ let total = 96 :: Int
     seccion = mask
 
 -- Bombo: cuatro negras, seco y corto
-d1 $ seccion (con [(0,48),(56,96)]) $ s "909*4" # orbit 1 # gain 1.1 # lpf 4000 # legato 0.5
+d1 $ seccion (con [(0,48),(56,96)]) $ s "909*4" # orbit 1 # gain 1.2 # shape 0.25 # lpf 4000 # legato 0.5
 
 -- Charles: a contratiempo, cerrado, y unos fantasmas que van y vienen
 d2 $ seccion (tramo 0 96) $ stack [s "~ hh ~ hh ~ hh ~ hh" # gain 0.7 # hpf 7000 # pan 0.55,
                                   degradeBy 0.6 $ s "hh*16" # gain 0.4 # hpf 9000 # pan 0.4]
 
--- El ácido: la misma frase de 16 semicorcheas, con acentos (más fuerte) y octavas que saltan.
+-- El ácido: la misma frase de 16 semicorcheas, con acentos y octavas que saltan; el Si bemol (un semitono
+-- por encima de La) lo oscurece, y la distorsión (shape) le da caña.
 -- El filtro (lpf) sube y baja en 32 compases: es lo que hace que «hable».
 d3 $ seccion (tramo 16 96)
-   $ n ("[0 0 12 0 3 0 15 0 0 12 0 0 7 0 10 12]" - 15)
+   $ n ("[0 0 12 0 1 0 13 0 0 12 0 0 7 0 1 13]" - 15)
    # s "supersquare" # legato 0.6 # sustain 0.12
    # gain "[1 0.8 0.9 0.8 1 0.8 0.9 0.8]*2"
-   # lpf (slow 32 $ range 250 2800 $ (sine * sine)) # resonance 0.35
+   # lpf (slow 32 $ range 150 1400 $ (sine * sine)) # resonance 0.5 # shape 0.45
    # delay 0.25 # delaytime (3/16) # delayfeedback 0.35 # orbit 2
 
 -- En la suspensión, el ácido se queda solo y con más eco
 d4 $ seccion (tramo 48 56)
-   $ n ("[0 ~ 12 ~ 3 ~ 15 ~ 0 ~ 12 ~ 7 ~ 10 ~]" - 15)
-   # s "supersquare" # sustain 0.2 # gain 0.9 # lpf 1800 # resonance 0.45
+   $ n ("[0 ~ 12 ~ 1 ~ 13 ~ 0 ~ 12 ~ 7 ~ 1 ~]" - 15)
+   # s "supersquare" # sustain 0.2 # gain 0.9 # lpf 1000 # resonance 0.55 # shape 0.4
    # delay 0.5 # delaytime (3/16) # delayfeedback 0.6 # orbit 3
 
 -- Palmas en el 2 y el 4, y un golpe metálico suelto que da la vuelta (cae cada vez en otro sitio)
@@ -48,5 +49,8 @@ d5 $ seccion (tramo 56 96) $ stack [s "~ cp ~ cp" # gain 0.65 # room 0.2 # hpf 1
 
 -- El colchón, apenas: una nota grave larga, como un zumbido de máquina
 d6 $ seccion (tramo 56 96) $ slow 2 $ n "-27" # s "superpwm" # sustain 7.5 # gain 0.45 # lpf 500 # room 0.4
+
+-- El retumbe (lo del techno oscuro): el eco grave del bombo, en las corcheas de en medio, que empuja
+d7 $ seccion (con [(16,48),(56,96)]) $ s "~ 909 909 909" # gain 0.8 # lpf 180 # shape 0.5 # room 0.5 # size 0.9 # orbit 4
 
 resetCycles
