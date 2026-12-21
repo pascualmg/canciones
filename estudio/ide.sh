@@ -280,6 +280,14 @@ ajeno() {
   [ -n "$m" ] && echo "$m"
 }
 
+# Qué hacer con la sesión del estudio, por la lista de «zellij list-sessions -n» (en la entrada): «engancha» si está
+# viva; «borra-y-crea» si solo queda muerta (EXITED): resucitada, zellij deja sus panes en pausa («Waiting to run») y
+# relanza el proceso que corría en cada uno sin su envoltorio (el emacs sin SPACEMACSDIR: el asistente de primera vez
+# de Spacemacs); «crea» si no está. La configuración del estudio ya no serializa (zellij.kdl), pero las de antes sí.
+que_sesion() {
+  awk -v s="$1" '$1 == s { m = (/\(EXITED/ ? "borra-y-crea" : "engancha") } END { print (m ? m : "crea") }'
+}
+
 case "${1:-}" in
   pane)
     shift; nombre=${1:-}; shift
@@ -301,6 +309,7 @@ case "${1:-}" in
       cava) exec cava -p "$ESTUDIO_CAVA_CONF" ;;
       *) echo "ide: pane $nombre no existe" >&2; exit 2 ;;
     esac ;;
+  sesion) que_sesion "${2:-}"; exit 0 ;;
   abre) app_abre "${2:-}" ;;
   coloca) coloca "${2:-}" "${3:-}" "${4:-}"; exit 0 ;;
   herramientas)
@@ -396,9 +405,12 @@ if [ -n "${ZELLIJ:-}" ]; then
   exec zellij action new-tab --layout "$kdlf" --name estudio
 fi
 sesion=$(basename "$raiz"); sesion="estudio-${sesion//[^a-zA-Z0-9_-]/-}${ESTUDIO_SUFIJO:-}"
-if zj list-sessions -n -s 2>/dev/null | grep -qxF "$sesion"; then
-  exec_zj() { zj attach "$sesion"; }
-else
-  exec_zj() { zj -n "$kdlf" -s "$sesion"; }
-fi
+case $(zj list-sessions -n 2>/dev/null | que_sesion "$sesion") in
+  engancha) exec_zj() { zj attach "$sesion"; } ;;
+  borra-y-crea)
+    echo "ide: la sesión $sesion estaba muerta: la borro y la creo de nuevo (resucitada, los panes no arrancan)" >&2
+    zj delete-session "$sesion" >/dev/null 2>&1
+    exec_zj() { zj -n "$kdlf" -s "$sesion"; } ;;
+  *) exec_zj() { zj -n "$kdlf" -s "$sesion"; } ;;
+esac
 exec_zj

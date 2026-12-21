@@ -573,6 +573,9 @@ tropiezos ya pisados:
   =samples/README.org=, o la tabla habla de una carpeta que no está.
 - *El directo no coge la clave.* Mira los permisos del fichero (0600) y =nix run .#directo -- --comprobar=: dice el
   servicio que tendría OBS, sin enseñar la clave.
+- *Al abrir =.#ide=, los panes dicen «Waiting to run» o el editor pregunta el estilo de edición.* Era zellij
+  resucitando una sesión muerta del estudio. Ya no pasa: =.#ide= la borra y crea una nueva. Si lo ves con una versión
+  de antes, cierra la sesión (=Ctrl+q=) y vuelve a lanzar =nix run .#ide=.
 - *Dos estudios a la vez se pisan.* Cada uno con su =ESTUDIO_PLATO= (=a=, =b=): cambian los puertos, la carpeta
   de datos y los nombres de JACK.
 

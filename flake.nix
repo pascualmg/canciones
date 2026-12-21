@@ -495,6 +495,25 @@
             [ "''${PIPESTATUS[0]}" -eq 0 ] || exit 1
             touch $out
           '';
+          # .#ide no resucita una sesión muerta de zellij: resucitada, sus panes salen en pausa («Waiting to run») y
+          # cada uno relanza el proceso que corría (el emacs ya sin su envoltorio: sin SPACEMACSDIR, el asistente de
+          # primera vez). Con la lista de «zellij list-sessions -n» de mentira: viva, se engancha; muerta (EXITED), se
+          # borra y se crea de nuevo; sin ella, se crea. Y la configuración del estudio no serializa sesiones.
+          ide-sesion = pkgs.runCommand "ide-sesion" { } ''
+            i=${e.ide}/bin/ide
+            mal() { echo "ide-sesion: $*"; exit 1; }
+            r=$(printf '%s\n' 'main [Created 2h ago] (current)' 'estudio-x [Created 3s ago] ' | $i sesion estudio-x)
+            [ "$r" = engancha ] || mal "una sesión viva da «$r»"
+            r=$(printf '%s\n' 'estudio-x [Created 1h ago] (EXITED - attach to resurrect)' | $i sesion estudio-x)
+            [ "$r" = borra-y-crea ] || mal "una sesión muerta da «$r»"
+            r=$(printf '%s\n' 'estudio-x-b [Created 1m ago] ' 'otra [Created 1m ago] ' | $i sesion estudio-x)
+            [ "$r" = crea ] || mal "sin la sesión (solo estudio-x-b) da «$r»"
+            r=$(: | $i sesion estudio-x)
+            [ "$r" = crea ] || mal "sin ninguna sesión da «$r»"
+            grep -qx 'session_serialization false' ${./estudio/zellij.kdl} || mal "estudio/zellij.kdl serializa las sesiones"
+            echo "ide-sesion: viva, se engancha; muerta, se borra y se crea; sin ella, se crea; y no se serializa"
+            touch $out
+          '';
           # La documentación al día con el flake: cada app (de una sola fuente, attrNames de las apps) tiene su
           # entrada en la referencia y ninguna sobra; los enlaces internos y los diagramas existen; y el HTML sale.
           docs = pkgs.runCommand "docs" { } ''

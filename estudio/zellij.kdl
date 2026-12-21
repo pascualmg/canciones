@@ -2,3 +2,6 @@
 // la del usuario.
 show_startup_tips false
 show_release_notes false
+// Sin serializar las sesiones: una sesión muerta y resucitada deja los panes en pausa y relanza cada proceso sin el
+// entorno de su envoltorio (ide.sh, que_sesion). El layout se genera de nuevo en cada .#ide.
+session_serialization false
