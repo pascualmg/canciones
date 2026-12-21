@@ -1,0 +1,15 @@
+-- Arsenal λAMBDA · techno melódico, 124 BPM, Fa menor
+-- Veredicto de Pascual: «se escucha guay»
+
+
+setcps (124/60/4)
+
+d1 $ s "909*4" # gain 1.05 # lpf 2500 # legato 0.5 # orbit 1
+
+d2 $ s "~ hh ~ hh ~ hh ~ hh" # gain 0.4 # hpf 6000 # lpf 9000 # pan 0.55
+
+d3 $ slow 2 $ n ("<-31 -36 -28 -33>" + "[~ 0 ~ 0 ~ 0 ~ 12]*2") # s "bajogm" # legato 0.6 # gain 0.75
+
+d4 $ slow 4 $ n (toScale [0,2,3,5,7,8,10] ("<0 -3 2 -2>" + "[0,2,4,6]") - 7) # s "superpwm" # sustain 7 # lpf 1500 # room 0.7 # size 0.9 # gain 0.42 # orbit 4
+
+d5 $ slow 2 $ n (toScale [0,2,3,5,7,8,10] ("<0 -3 2 -2>" + "{0 2 4 6}%8") + 5) # s "superpiano" # velocity 0.45 # gain 0.85 # lpf 2400 # room 0.5 # delay 0.35 # delaytime (3/8) # delayfeedback 0.4 # orbit 5

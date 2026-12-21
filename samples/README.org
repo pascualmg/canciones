@@ -8,3 +8,12 @@ que no está. El audio de las muestras va en git (el .gitignore deja pasar los w
 | Carpeta | Origen                                                                     | Autor         | Licencia |
 |---------+----------------------------------------------------------------------------+---------------+----------|
 | pluma   | «Pencil» (BigSoundBank #0221): lápiz escribiendo en papel, troceado en 8 | Joseph Sardin | CC0      |
+
+* Instrumentos de verdad (no van a git: =herramientas/bajar-samples.sh=)
+Cada fichero es una nota y se llama como su número MIDI (=036.wav=), así que con =n= se elige la nota.
+| Carpeta | Qué es | Origen | Licencia |
+|---|---|---|---|
+| =gtr-palm= | guitarra de 7 cuerdas, quintas apagadas con la palma (chugs) | Carbonthief, foro de Renoise | CC0 |
+| =gtr-quinta= | la misma guitarra, quintas abiertas | Carbonthief, foro de Renoise | CC0 |
+| =gtr-nota= | la misma guitarra, notas sueltas | Carbonthief, foro de Renoise | CC0 |
+| =vsco-violines=, =vsco-chelos= | secciones de cuerda con vibrato | VSCO 2 Community Edition (Versilian Studios) | CC0 |

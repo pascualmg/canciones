@@ -1,0 +1,14 @@
+-- Arsenal λAMBDA · disco-funk, 120 BPM (va sobre la de techno)
+-- Veredicto de Pascual: «esta mola»
+
+setcps (120/60/4)
+
+d2 $ s "~ oh ~ oh ~ oh ~ oh" # gain 0.42 # hpf 5000 # lpf 9000 # cut 1 # pan 0.55
+
+d3 $ slow 2 $ n ("<-31 -36 -28 -33>" + "[0 12 ~ 0 12 ~ 0 12 0 ~ 12 0 ~ 12 10 12]") # s "bajogm" # legato 0.5 # gain 0.8
+
+d6 $ n (toScale [0,2,3,5,7,8,10] (slow 2 "<0 -3 2 -2>" + "[~ [0,2,4] ~ [0,2,4] ~ [0,2,4] [~ [0,2,4]] ~]")) # s "apagada" # legato 0.3 # gain 0.55 # pan 0.35
+
+d7 $ s "~ cp ~ cp" # gain 0.5 # room 0.25 # lpf 6000
+
+d4 $ slow 4 $ n (toScale [0,2,3,5,7,8,10] ("<0 -3 2 -2>" + "[0,2,4,6]") + 5) # s "superpwm" # sustain 7 # lpf 2200 # room 0.6 # size 0.9 # gain 0.4 # orbit 4
