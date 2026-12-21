@@ -25,7 +25,8 @@
       (condition-case err
           (let ((f (expand-file-name ".data/lambda/sonando" lambda-vivo-raiz)))
             (mapc (function delete-overlay) lambda-vivo--notas-ovs) (setq lambda-vivo--notas-ovs nil)
-            (when (file-exists-p f)
+            (when (and (file-exists-p f) buffer-file-name
+                       (string-suffix-p ".data/jam-cambio.tidal" buffer-file-name))
               (dolist (l (split-string (with-temp-buffer (insert-file-contents f) (buffer-string)) "\n" t))
                 (let ((v (mapcar (function string-to-number) (split-string l " " t))))
                   (when (= (length v) 4)
@@ -109,10 +110,17 @@
                                 (make-string lleno ?█) (make-string (- ancho lleno) ?·))
                       (format " ▶ compás %d · en bucle" (1+ k)))))))))))
 
+(defun lambda-vivo-auto ()
+  "Enciende lambda-vivo en los .tidal de un proyecto con .data/ (para find-file-hook)."
+  (when (and buffer-file-name (string-suffix-p ".tidal" buffer-file-name) (not lambda-vivo--timer))
+    (let ((raiz (locate-dominating-file buffer-file-name ".data")))
+      (when raiz (lambda-vivo raiz)))))
+
 (defun lambda-vivo (&optional raiz)
   "Activa o quita la vista en vivo de la canción del buffer actual."
   (interactive)
-  (setq lambda-vivo-raiz (or raiz lambda-vivo-raiz (locate-dominating-file default-directory ".data")))
+  (setq lambda-vivo-raiz (file-name-as-directory
+                         (expand-file-name (or raiz lambda-vivo-raiz (locate-dominating-file default-directory ".data")))))
   (if lambda-vivo--timer
       (progn (cancel-timer lambda-vivo--timer) (setq lambda-vivo--timer nil)
              (when lambda-vivo--timer-notas (cancel-timer lambda-vivo--timer-notas) (setq lambda-vivo--timer-notas nil))

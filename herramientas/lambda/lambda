@@ -69,6 +69,8 @@ case "$verbo" in
     { echo "-- ═══ λAMBDA · en directo · $(date +%H:%M) ═══"; echo "--"; echo "$sub" | fold -s -w 80 | sed 's/^/-- /'; cat "$cuerpo.sec"; echo "--"; echo; sed '/./,$!d' "$cuerpo"; } > "$cambio"; rm -f "$cuerpo.sec"
     rm -f "$cuerpo"
     guardas "$cambio"
+    # El «qué nota suena» para lambda-vivo.el: si el hilo no está escribiendo (panel recién arrancado), se arranca.
+    if [ ! -f "$est/sonando" ] || [ $(( $(date +%s) - $(stat -c %Y "$est/sonando") )) -gt 5 ]; then "$0" vivo >/dev/null; fi
     mandar "$cambio"
     m="$(date +%T) compás $(cut -d' ' -f1 .data/compas) — $sub"
     echo "$m" >> "$est/momentos.log"; echo "$m"

@@ -40,3 +40,14 @@ Límites:
 - `flake.nix` y `estudio/` son del agente del estudio (music-composer): pídeselo, no lo toques.
 - Nada de reiniciar el audio del sistema sin preguntar (puede haber una llamada en curso).
 - Nada de datos personales en el repo, ni para quién es una canción.
+
+En directo (jam, λAMBDA):
+- Usa el conector `herramientas/lambda/lambda` (sus verbos y guardas, en `herramientas/lambda/AGENTS.md`): `tocar -s
+  "subtítulo"` para cada cambio, `solo`/`callar`/`todo-suena` para aislar lo que molesta, `estado`, `grabar`, `emitir`
+  y `fin`. No mandes ficheros a mano con `.#tocar` en una jam: perderías las guardas y la vista en vivo.
+- Lo que suena se VE: el editor del estudio (y el de Twitch) carga `herramientas/lambda.el` y, en
+  `.data/jam-cambio.tidal`, cada nota se ilumina mientras suena, como en Strudel; las capas activas llevan `▶▶` y arriba
+  va el compás, la sección y una barra. Para que la sección salga, pon en la cabecera de la canción una línea
+  `-- Intro 16 · Estrofa 16 · …` y estructura con `mask "<…>"`.
+- Instrumentos de verdad (no van a git): `herramientas/bajar-samples.sh`. La batería acústica (`bat-*`) gusta; las
+  guitarras sampleadas nota a nota, no (suenan a muestrario aunque se amplifiquen).
