@@ -31,6 +31,17 @@ if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ] && [ -z "${SC_JACK_DEFAULT_OUTPUTS:
   [ -z "$salidas" ] || export SC_JACK_DEFAULT_OUTPUTS="$salidas"
 fi
 
+# La frecuencia (ESTUDIO_TASA, 96000; 0, la que tenga el audio): con JACK, scsynth va a la del servidor (el grafo de
+# PipeWire) y superdirt.scd dice al arrancar la que ha salido, con un aviso si no es ESTUDIO_TASA. Con
+# ESTUDIO_PIDE_TASA=1, además se la pide a PipeWire (node.rate: una sugerencia, no la fuerza): si el audio está parado,
+# el grafo arranca a esa; si ya suena otra cosa a otra frecuencia, no la cambia. Va aparte porque mueve el grafo de todo
+# el ordenador: lo decide quien es dueño de la máquina.
+export ESTUDIO_TASA="${ESTUDIO_TASA:-96000}"
+if [ "${ESTUDIO_PIDE_TASA:-}" = 1 ] && [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ] && [ "$ESTUDIO_TASA" != 0 ] &&
+  [ -z "${PIPEWIRE_RATE:-}" ]; then
+  export PIPEWIRE_RATE="1/$ESTUDIO_TASA"
+fi
+
 # El PID de sclang (este proceso: pw-jack y sclang lo heredan con exec): con él, el rack encuentra el cliente MIDI de
 # ALSA de este SuperDirt, que siempre se llama «SuperCollider» (con dos estudios a la vez, hay dos).
 echo $$ > "$estado/sclang.pid"

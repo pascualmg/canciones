@@ -176,6 +176,9 @@ ssh o en una máquina sin pantalla. Sale con Ctrl+C.
 
 - Opciones: las de process-compose (=--dry-run= comprueba el panel sin arrancarlo).
 - Variables: las comunes (=ESTUDIO_PLATO=, =ESTUDIO_LINK=).
+  =ESTUDIO_TASA=: la frecuencia del motor, 96000 (0, la que tenga el audio). scsynth va a la del grafo de PipeWire
+  (con =ESTUDIO_PIDE_TASA=1=, se la pide al arrancar) y, si no es esa, el registro de =superdirt= lo avisa
+  («estudio: AVISO»: para el estudio y lo demás que suene, y vuelve a levantarlo).
 - Ejemplo: =nix run .#dev=
 
 ** =nix run .#herramientas=
@@ -281,12 +284,13 @@ se desenchufa y vuelve, lo enlaza otra vez.
 :CUSTOM_ID: app-rec
 :END:
 
-Graba lo que sale del limitador (o de SuperDirt, sin rack) en un wav estéreo de 24 bits, hasta Ctrl+C. Nunca graba
-el micro: si al grabador le llega otra cosa, para y borra el fichero.
+Graba lo que sale del limitador (o de SuperDirt, sin rack) en un wav estéreo de 24 bits a 96 kHz, hasta Ctrl+C.
+Nunca graba el micro: si al grabador le llega otra cosa, para y borra el fichero.
 
 - Opciones: =FICHERO.wav=.
 - Variables: =ESTUDIO_REC_PUERTOS= (=izq,der=: grabar otros dos puertos), =ESTUDIO_REC_PISTAS=1= (además, una pista
-  por capa), =ESTUDIO_REC_VIGILA= (los segundos que vigila, 5).
+  por capa), =ESTUDIO_REC_VIGILA= (los segundos que vigila, 5), =ESTUDIO_REC_TASA= (la frecuencia del
+  wav; si no, la del motor, =ESTUDIO_TASA=, 96000).
 - Ejemplo: =nix run .#rec -- toma1.wav=
 
 ** =nix run .#grabar=
@@ -319,6 +323,11 @@ escritorio) y el audio solo del limitador (nunca el micro). El botón de emitir 
   =ESTUDIO_DIRECTO_AUDIO_KBPS= (los bitrates sueltos: 3000 y 160 por defecto), =ESTUDIO_DIRECTO_PRESET_S= (cada
   cuántos segundos cambia el visualizador de preset, 20; los presets, los de projectM que trae el flake, en orden
   aleatorio). projectM solo oye la fuente del directo: si PipeWire le enchufa el micro, se lo quita.
+  =ESTUDIO_DIRECTO_SUBTITULO_DE= (de dónde sale el subtítulo; por defecto =.data/jam-cambio.tidal=).
+- Subtítulo: abajo, en grande, la cabecera del último cambio: la línea =-- ═══ TÍTULO ═══=, su explicación en
+  comentarios =--= y una línea =--= sola que la cierra. Cada segundo pasa a =.data/subtitulo.txt= (sin los =--=) y OBS
+  lo lee de ahí (la fuente «Subtítulo»), sin hacer nada a mano. Sin cabecera, no sale. =--subtitulo FICHERO= dice qué
+  saldría.
 - Ejemplo: =nix run .#directo -- --ensayo tidal/mi-cancion.tidal=
 
 ** =nix run .#enviar=

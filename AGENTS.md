@@ -41,7 +41,8 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     los diagramas de `docs/diagramas/*.dot` hechos SVG por el flake). Cada app nueva del flake necesita su entrada
     `** =nix run .#APP=` en la referencia: si no, `checks.docs` falla. Nada de dibujos a mano: los diagramas, en `.dot`.
   - `nix run .#rec -- fichero.wav` graba la salida del estudio (los puertos del limitador del rack, o los de SuperDirt
-    sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar).
+    sin rack), en estéreo y sin micro: si al grabador le llega otra cosa, para y borra (Ctrl+C para parar). A 96 kHz y
+    24 bits (`ESTUDIO_REC_TASA` la cambia).
   - `nix run .#grabar -- tidal/x.tidal [-o x.ogg]`: la canción de punta a punta en un ogg masterizado. Graba,
     la toca desde el compás 0, para sola tras el último compás de la cabecera (`-- N compases`, o el final de la
     última sección) más 4 s de cola, quita el silencio del principio, masteriza a -14 LUFS con el pico real a
@@ -58,6 +59,20 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     o en `~/.config/estudio/twitch-clave` (una línea, `chmod 600`). O con
     `ESTUDIO_TWITCH_SERVICIO=~/.config/obs-studio/basic/profiles/SU-PERFIL/service.json`: usa el Twitch que ya
     tiene configurado el OBS de quien emite (se enlaza, sin leerlo ni copiarlo). La configuración de OBS, en `.data/directo/obs`.
+    El subtítulo del directo: abajo y en grande, la cabecera del último cambio de `.data/jam-cambio.tidal` (la línea
+    `-- ═══ λAMBDA · en directo · HH:MM ═══`, la explicación en comentarios `--` y una línea `--` sola que la cierra).
+    `.#directo` la pasa cada segundo a `.data/subtitulo.txt` (sin los `--`) y OBS la lee de ahí: nada a mano. Sin
+    cabecera, sin subtítulo. `nix run .#directo -- --subtitulo FICHERO` dice qué saldría.
+  - **El motor quiere 96 kHz** (`ESTUDIO_TASA`; 0, la que tenga el audio): a 48 kHz, supersaw, `shape` y `crush` hacen
+    aliasing. Con JACK, scsynth no elige: va a la del grafo de PipeWire. El registro de `superdirt` dice
+    «estudio: scsynth a N Hz» (la que mide scsynth); con `ESTUDIO_PIDE_TASA=1`, `superdirt.sh` además se la pide a
+    PipeWire (`PIPEWIRE_RATE`, una sugerencia que no corta a nadie; va aparte porque mueve el grafo de todo el
+    ordenador: lo decide quien es dueño de la máquina). Si sale otra, un «AVISO»: algo sonaba ya a otra frecuencia. Para arreglarlo, parar el estudio entero y lo demás que suene, y
+    volver a levantarlo (el rack también sujeta el grafo: reiniciar solo `superdirt` no basta).
+  - **Mute y solo de capas** (para aislar un chirrido sin quitar capas a ciegas): `mute "bajo"`, `unmute "bajo"`,
+    `solo "bajo"`, `unsolo "bajo"`, `unmuteAll`, `unsoloAll` (de Tidal; con `d1`, el número: `mute 1`), y del
+    estudio `calla ["bajo", "hats"]`, `soloEstas ["bajo", "bombo"]` y `todoSuena` (quita todos los mute y solo). Se
+    mandan como un cambio más (`.#tocar`). Un mute sigue aunque la capa se vuelva a mandar: hay que quitarlo.
   - `nix run .#ide` no levanta el estudio si ya hay otro en marcha (el puerto de SuperDirt ocupado o un rack en el
     grafo de audio): lo dice y no toca nada.
   - En `nix run .#ide`, el pane del compás: compás (desde 0, como las cabeceras), tempo y sección de lo que suena, y
@@ -161,6 +176,11 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
 - **La lluvia de Matrix (glmatrix) se come 3 núcleos**: si el ordenador va lento o la grabación de
   pantalla petardea, es eso.
 - **No reinicies pipewire** sin preguntar: puede dejar a Pascual sin audio en una llamada.
+- **La frecuencia del grafo de PipeWire la fija lo primero que suena** (con varias permitidas, el grafo se pone a la
+  de la primera fuente y no cambia mientras algo suene). `pw-metadata -n settings` dice `clock.rate` 96000 y puede ir
+  a 48000: la de verdad, en `pw-top` (columna RATE) o en el «estudio: scsynth a N Hz» del registro de `superdirt`.
+  Los clientes de JACK nuevos oyen primero la de los ajustes y luego se corrigen a la del grafo.
+  `scsynth -S` no sirve con JACK: va siempre a la del servidor.
 - **En NixOS con PipeWire, cualquier cliente de JACK suena por la tarjeta de verdad**: el sistema
   pone en `LD_LIBRARY_PATH` la libjack de PipeWire para todo. Por eso `nix run .#test` levanta su
   propio JACK con el driver nulo, fuerza la libjack de jack2 y aparta `XDG_RUNTIME_DIR`: así no

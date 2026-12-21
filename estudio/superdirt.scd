@@ -26,6 +26,12 @@ s = Server.default;
 s.options.ugenPluginsPath = ["@plugins@"];
 // Su nombre en JACK: con dos estudios a la vez, cada uno el suyo (los cables del rack lo buscan por él).
 "ESTUDIO_SC_JACK".getenv !? { |n| s.options.device = n };
+// La frecuencia: 96 kHz (ESTUDIO_TASA; 0, la que tenga el audio). A 48 kHz, los sintes saturados (supersaw, shape,
+// crush) doblan sus armónicos altos por debajo de 24 kHz y se oyen (aliasing). Ojo: con JACK (el de PipeWire, o uno
+// de verdad) scsynth no la elige, va a la del servidor: por eso superdirt.sh se la pide a PipeWire, y al arrancar se
+// dice la que ha salido.
+~tasa = ("ESTUDIO_TASA".getenv ? "96000").asInteger;
+if(~tasa > 0) { s.options.sampleRate = ~tasa };
 s.options.numBuffers = 1024 * 256;
 s.options.memSize = 8192 * 32;
 s.options.maxNodes = 1024 * 32;
@@ -33,6 +39,18 @@ s.options.numOutputBusChannels = 4;
 s.options.numInputBusChannels = 2;
 s.latency = 0.3;
 s.waitForBoot {
+  // La de verdad: la que mide scsynth (actualSampleRate) al segundo de arrancar, a la estándar más cercana. La nominal
+  // no vale: con el JACK de PipeWire, un cliente nuevo oye primero la de los ajustes y luego se corrige a la del grafo.
+  1.5.wait;
+  ~medida = s.actualSampleRate;
+  if(~medida.isNil or: { ~medida <= 0 }) { ~medida = s.sampleRate ? 0 };
+  ~real = [44100, 48000, 88200, 96000, 176400, 192000].minItem { |r| (r - ~medida).abs };
+  ("estudio: scsynth a " ++ ~real ++ " Hz").postln;
+  if(~tasa > 0 and: { ~real != ~tasa }) {
+    ("estudio: AVISO: se pedían " ++ ~tasa ++ " Hz y el audio va a " ++ ~real
+      ++ ": otra cosa sonando tenía cogido el audio a esa. Para ir a " ++ ~tasa
+      ++ ", para el estudio entero y lo demás que suene, y vuelve a levantarlo").postln;
+  };
   ~dirt = SuperDirt(2, s);
   ~dirt.loadSoundFiles("@dirtSamples@/*");
   if(muestras.notNil and: { File.exists(muestras) }) {

@@ -37,7 +37,7 @@ export PIPEWIRE_REMOTE="$tmp/sin-pipewire"
 export JACK_NO_START_SERVER=1
 export JACK_DEFAULT_SERVER="estudio-prueba-$$"
 
-jackd --no-realtime --name "$JACK_DEFAULT_SERVER" -d dummy -r 48000 -p 1024 >"$tmp/jackd.log" 2>&1 &
+jackd --no-realtime --name "$JACK_DEFAULT_SERVER" -d dummy -r 96000 -p 1024 >"$tmp/jackd.log" 2>&1 &
 jackd_pid=$!
 for _ in $(seq 50); do
   grep -q "JACK server starting" "$tmp/jackd.log" 2>/dev/null && break
@@ -79,13 +79,15 @@ rc=$?
 fallos=()
 grep -q "SuperDirt listo" "$tmp/superdirt.log" || fallos+=("SuperDirt no ha dicho «listo»")
 grep -q "estudio: comprobado" "$tmp/superdirt.log" || fallos+=("no ha llegado a tocar el superpiano")
+# El motor, a 96 kHz (la del JACK de mentira): lo dice superdirt.scd al arrancar.
+grep -q "estudio: scsynth a 96000 Hz" "$tmp/superdirt.log" || fallos+=("scsynth no va a 96 kHz")
 grep -q "not installed" "$tmp/superdirt.log" && fallos+=("falta un UGen (not installed)")
 grep -qi "instrument not found" "$tmp/superdirt.log" && fallos+=("falta un instrumento")
 grep -q "FAILURE IN SERVER" "$tmp/superdirt.log" && fallos+=("scsynth ha fallado (FAILURE IN SERVER)")
 [ -z "$cortado" ] || fallos+=("cortado: $cortado")
 [ "$rc" -eq 0 ] || fallos+=("sclang ha salido con $rc")
 
-grep -E "SuperDirt listo|estudio: comprobado|estudio: muestras|estudio: instrumentos|JackDriver|not installed|FAILURE|ERROR" "$tmp/superdirt.log"
+grep -E "SuperDirt listo|estudio: comprobado|estudio: scsynth a|AVISO|estudio: muestras|estudio: instrumentos|JackDriver|not installed|FAILURE|ERROR" "$tmp/superdirt.log"
 if [ "${#fallos[@]}" -gt 0 ]; then
   printf 'test: %s\n' "${fallos[@]}"
   echo "test: el registro entero:"

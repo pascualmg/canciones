@@ -87,8 +87,11 @@ if [ "${ESTUDIO_AUDIO:-pw-jack}" = pw-jack ]; then
   # Estéreo, FL y FR; con pistas, AUX0, AUX1… (un canal por puerto, en el orden de «graba»).
   canales=(FL FR)
   if [ "${#graba[@]}" -gt 2 ]; then canales=(); for i in "${!graba[@]}"; do canales+=("AUX$i"); done; fi
+  # A 96 kHz y 24 bits (ESTUDIO_REC_TASA; si no, ESTUDIO_TASA, la del motor): la del estudio. Si el audio va a otra
+  # (superdirt lo avisa al arrancar), PipeWire la convierte: el fichero sale igual a la que se pide.
+  tasa=${ESTUDIO_REC_TASA:-${ESTUDIO_TASA:-96000}}; [ "$tasa" != 0 ] || tasa=96000
   pw-record --target 0 -P "{ node.name = \"$nodo\" media.role = \"Production\" }" --channels "${#graba[@]}" \
-    --channel-map "$(IFS=,; echo "${canales[*]}")" --format s24 "$fichero" &
+    --channel-map "$(IFS=,; echo "${canales[*]}")" --rate "$tasa" --format s24 "$fichero" &
   grabador=$!
   for _ in $(seq 50); do pw-link -i 2>/dev/null | grep -qxF "$nodo:input_${canales[-1]}" && break; sleep 0.1; done
   for i in "${!graba[@]}"; do
