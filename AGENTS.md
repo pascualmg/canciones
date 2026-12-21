@@ -244,6 +244,51 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
   el registro de SuperDirt al arrancar (218), p. ej. `909`, `808bd`, `808oh`, `808cy`,
   `realclaps`, `hh`, `sd`, `cp`.
 
+## Jams en directo (λAMBDA)
+
+Una jam es una sesión larga en vivo: se itera sobre lo que suena sin parar, se emite en Twitch (`.#directo`) y se graba
+(`.#rec`). Aprendido en las dos primeras sesiones (21-dic-2026: una de 3 h que salió muy bien y otra de 45 min que no).
+
+**Mecánica**
+
+- Cada cambio va a `.data/jam-cambio.tidal` y se manda con `nix run .#tocar -- .data/jam-cambio.tidal`: sin `hush`,
+  entra en el siguiente ciclo. Acumula el estado entero en `.data/jam.tidal` para poder guardarlo como canción al final.
+- Arriba de cada cambio, la **cabecera de subtítulo**: `-- ═══ λAMBDA · en directo · HH:MM ═══`, `--`, la explicación
+  en **3 líneas como mucho** y un `--` que cierra. `.#directo` la enseña en grande en el stream.
+- Antes de mandar, `.#check` sobre el cambio. Si falla, no se manda nada.
+- **Cerrar procesos solo por PID.** `pkill -f` y `pgrep -f` con un patrón que también aparece en tu propia línea de
+  comandos te matan la consola (pasó tres veces en un día). Saca el PID con `ps` y mátalo por número.
+- La grabación a 96 kHz y 24 bits ocupa ~36 MB/min: el WAV (RIFF) llega a su límite de 4 GB en menos de 2 h. Si la
+  sesión va a durar más, cambia de fichero antes.
+
+**Música**
+
+- **La base cansa.** La misma base de fondo durante horas aburre aunque le pongas capas encima. Cambia la base *de
+  verdad* (otro ritmo, otro tempo, hasta otra tonalidad) cada 15-20 minutos, y empieza cada sesión con una base nueva,
+  no con la de la última.
+- **En directo, caña.** Por debajo de ~125 BPM se hace «lentorro». Los respiros, mejor con huecos (un compás sin
+  batería cada 16, un *breakdown* a medio tiempo) que bajando el tempo.
+- **Fusionar es meter UN ingrediente, no cambiar de estilo**: la guacharaca de la cumbia como charles sobre el 4×4 sí;
+  bajar de 140 a 104 para meter una cumbia entera, no.
+- **Por encima de ~140 BPM, nada de semicorcheas seguidas en sonidos graves o distorsionados** (doble bombo, guitarra
+  machacando, onda cuadrada): a esa velocidad se funden en un zumbido feo, un «bugggg». Menos golpes suenan a más.
+- **Lo que chirría en cascos abiertos**: supersaw agudo (peor ensanchado con `jux (0.01 ~>)`), filtros abiertos
+  por encima de ~900 Hz con resonancia y `shape`, onda cuadrada como melodía sobre una mezcla cargada, y una voz
+  acelerada al doble. Para melodías sobre mucha distorsión, timbres redondos (piano, pulso suave, guitarra saturada
+  en registro medio).
+- **Las voces, hacia abajo**: trozos de voz bajados de tono y con mucha sala (a lo Burial), sí; acelerados, no. Y que
+  no estén siempre: un ingrediente que encanta se gasta si se repite.
+- **Menos capas.** Con más de ~10 sonando a la vez no se oye ninguna y, cuando algo molesta, no se sabe qué es.
+- **Si algo molesta y no se sabe qué es, se aísla, no se adivina**: `soloEstas ["capa"]`, con el subtítulo diciendo
+  qué suena, hasta que Pascual diga «esa»; luego `todoSuena`. Quitar capas a ciegas hace perder el flow.
+- **El volumen del sistema, al 100 %** (0 dB) y el volumen con la rueda del amplificador: por encima de 100 % se
+  amplifica por software y satura.
+
+**Lo que funcionó**: el desfase a lo Steve Reich (`(slow 128 (run 16) / 16) ~>`), los ritmos euclidianos
+(`lt(3,8)`), los polirritmos (`{0 2 4}%16`), la voz de Pascual convertida en melodía y en coro, la canción entera
+rehecha solo con su voz, la subida a lo Eric Prydz con redoble y la explosión final, y el *breakdown* de metalcore
+seguido de vuelta de golpe.
+
 ## Componer bajo demanda
 
 El método entero (fases, puertas y qué es una canción «cerrada») está en la skill
