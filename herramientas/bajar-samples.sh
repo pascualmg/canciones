@@ -23,5 +23,10 @@ vsco() { mkdir -p "$1"; jq -r --arg p "$2/" '.tree[]|select(.type=="blob")|.path
     curl -sfL "$B/$(sed 's/ /%20/g; s/#/%23/g' <<<"$p")" -o "$1/$(printf '%03d' "$(midi "$n")").wav"; done; }
 vsco vsco-violines "Strings/Violin Section/susVib" '_v2\.wav'
 vsco vsco-chelos "Strings/Cello Section/susvib" '_v3_1\.wav'
-for d in gtr-* vsco-*; do echo "$d: $(ls "$d" | wc -l) notas"; done
+# Batería acústica «Acoustic Kit Two Handed» de crash_noise_division (foro de Renoise, CC0): bat-kick-stop, bat-snare-center-l…
+curl -sfL "https://files.renoise.com/forum/downloads/Instruments/Crash_noise_division-Acoustic_Kit_Two_Handed/AcousticKitTwoHanded.xrni" -o "$t/k.zip"
+(cd "$t" && unzip -q k.zip -d k)
+for f in "$t"/k/SampleData/*.flac; do nm=$(basename "$f" .flac | sed -E "s/^Sample[0-9]+ \\((.*)\\)$/\\1/"); g=$(sed -E "s/ [0-9]+$//; s/ /-/g" <<<"$nm"); v=${nm##* }
+  mkdir -p "bat-$g"; ffmpeg -nostdin -loglevel error -y -i "$f" -ar 48000 "bat-$g/$v.wav"; done
+for d in gtr-* vsco-* bat-*; do echo "$d: $(ls "$d" | wc -l) notas"; done
 echo "Reinicia superdirt para que las cargue."

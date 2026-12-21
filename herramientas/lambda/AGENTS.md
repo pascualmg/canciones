@@ -50,3 +50,16 @@ un tempo por debajo de 125 BPM («lentorro»).
 - Servirlo también como conector MCP (mismos verbos como herramientas), para que cualquier IA lo use sin terminal.
 - `explosion` con el estado de antes de la subida guardado, para no tener que reescribir las capas.
 - Rotar la grabación sola antes del límite de 4 GB del WAV.
+
+## Verlo sonar en Emacs (`lambda-vivo.el`)
+
+Lo que hace Strudel en el navegador, en el Doom: `M-x lambda-vivo` en el buffer de una canción ilumina las capas que
+suenan en el compás actual (según sus `mask "<t!8 f!16 …>"`), apaga las calladas y pone arriba compás, sección (de la
+línea `-- Intro 16 · A 16 · …` de la cabecera) y barra de progreso. Lee `.data/compas` cada medio segundo.
+
+- Cargarlo desde fuera (emacsclient) **siempre dentro de `run-at-time`** y con `debug-on-error` a nil: un error en
+  `server-execute` abre el depurador y el Emacs deja de contestar a emacsclient (se sale con `q` en `*Backtrace*`).
+- En Elisp, `split-string` y compañía **pisan los datos de la última búsqueda**: guarda `match-end` antes de llamar a
+  nada (por no hacerlo, el primer intento se quedó en un bucle infinito).
+- Pruébalo antes en un Emacs aparte: `emacs -Q --batch -l lambda-vivo.el --eval … </dev/null` (sin `</dev/null`, el
+  modo batch espera la entrada y parece colgado).

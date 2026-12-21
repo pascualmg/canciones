@@ -17,3 +17,4 @@ Cada fichero es una nota y se llama como su número MIDI (=036.wav=), así que c
 | =gtr-quinta= | la misma guitarra, quintas abiertas | Carbonthief, foro de Renoise | CC0 |
 | =gtr-nota= | la misma guitarra, notas sueltas | Carbonthief, foro de Renoise | CC0 |
 | =vsco-violines=, =vsco-chelos= | secciones de cuerda con vibrato | VSCO 2 Community Edition (Versilian Studios) | CC0 |
+| =bat-*= | batería acústica (bombo, caja, charles) | «Acoustic Kit Two Handed», crash_noise_division, foro de Renoise | CC0 |
