@@ -1,6 +1,6 @@
-// El layout de nix run .#ide: a la izquierda, el agente o la shell; a la derecha, el editor con la canción, el compás
-// que suena (compás, tempo y sección), el panel del estudio (process-compose) y el visualizador (cava). ide.sh rellena
-// las marcas @...@ y cada pane lanza «ide pane NOMBRE», que solo usa programas del flake.
+// El layout de nix run .#ide: a la izquierda, el agente o la shell; a la derecha, el editor con la canción, el estado
+// (hora, tempo, compás, sección y capas: compas.sh estado), el panel del estudio (process-compose) y el visualizador
+// (cava). ide.sh rellena las marcas @...@ y cada pane lanza «ide pane NOMBRE», que solo usa programas del flake.
 layout {
     cwd "@RAIZ@"
     tab name="estudio" focus=true {
@@ -17,7 +17,7 @@ layout {
                     args "pane" "editor" "@CANCION@"
                     @SUSPENDIDO@
                 }
-                pane name="compas" size=3 command="@PANE@" {
+                pane name="compas" size=6 command="@PANE@" {
                     args "pane" "compas" "@CANCION@"
                     @SUSPENDIDO@
                 }

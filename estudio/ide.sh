@@ -305,7 +305,7 @@ case "${1:-}" in
       panel)
         until levantado; do echo "ide: esperando al estudio (nix run .#dev)…"; sleep 2; done
         exec process-compose attach -U -u "$sock" ;;
-      compas) exec "$ESTUDIO_COMPAS_BIN" pane "${1:-}" ;;
+      compas) exec "$ESTUDIO_COMPAS_BIN" pane-estado "${1:-}" ;;
       cava) exec cava -p "$ESTUDIO_CAVA_CONF" ;;
       *) echo "ide: pane $nombre no existe" >&2; exit 2 ;;
     esac ;;

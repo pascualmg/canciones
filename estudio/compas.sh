@@ -8,7 +8,9 @@
 #   linea [CANCIÓN]    una línea: compás (desde 0, como las cabeceras), tempo y sección (y cuánto falta para la
 #                      siguiente); la canción, la última que se ha tocado («cancion» en la carpeta de datos del
 #                      plato, la escribe .#tocar) o la que se le diga
-#   pane [CANCIÓN]     la línea, cada medio segundo (el pane del compás de nix run .#ide)
+#   estado [CANCIÓN]   el panel del directo: la hora, el tempo, el compás y las capas (ver estado())
+#   pane [CANCIÓN]     la línea, cada medio segundo
+#   pane-estado [CANCIÓN]   el panel, cada segundo (el pane del compás de nix run .#ide)
 set -uo pipefail
 : "${ESTUDIO_CABECERA:?se lanza con nix run .#ide o .#grabar}"
 raiz=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
@@ -56,6 +58,45 @@ linea() {
     }' <<< "$cab"
 }
 
+# estado [CANCIÓN]: el panel del directo, en pocas líneas para que se lean en 720p: la hora, el tempo y el compás; y
+# las capas en solo (◆), en mute (○) y las que suenan (●), por ese orden y 10 como mucho («+N más»). Las capas,
+# de «capas» en la carpeta de datos (lo escribe el Tidal del panel de .#dev, boot-tidal.ghci); las que callan no
+# salen. El ancho, ESTUDIO_ANCHO (si no, el de la terminal).
+estado() {
+  local cancion=${1:-} cab bpm k="" a c cps
+  [ -z "$cancion" ] && [ -f "$datos/cancion" ] && cancion=$(cat "$datos/cancion")
+  cab=""; [ -n "$cancion" ] && [ -f "$cancion" ] && cab=$(awk -f "$ESTUDIO_CABECERA" "$cancion")
+  if a=$(ahora); then
+    read -r c cps _ <<< "$a"
+    bpm=$(awk -v cps="$cps" '$1 == "bpm" { b = $2 } END { printf "%g", (b != "" ? b : cps * 240) }' <<< "$cab")
+    k=$(awk -v c="$c" 'BEGIN { printf "%d", (c < 0 ? 0 : int(c)) }')
+    # Y la sección de la cabecera, si la hay y cabe en la línea.
+    awk -v k="$k" -v l="$(date +%H:%M) · $bpm BPM · compás $k" -v ancho="${ESTUDIO_ANCHO:-$(tput cols 2>/dev/null || echo 60)}" '
+      $1 == "seccion" && k >= $2 && k <= $3 { s = $0; sub(/^seccion [0-9]+ [0-9]+ /, "", s) }
+      END { if (s != "" && length(l " · " s) <= ancho) l = l " · " s; print l }' <<< "$cab"
+  else
+    echo "$(date +%H:%M) · parado"
+  fi
+  [ -s "$datos/capas" ] || return 0
+  awk -F '\t' -v ancho="${ESTUDIO_ANCHO:-$(tput cols 2>/dev/null || echo 60)}" '
+    $2 == "solo" { s[++ns] = "◆ " $1 } $2 == "suena" { o[++no] = "● " $1 } $2 == "mute" { m[++nm] = "○ " $1 }
+    END {
+      for (i = 1; i <= ns; i++) t[++n] = s[i]
+      for (i = 1; i <= nm; i++) t[++n] = m[i]
+      for (i = 1; i <= no; i++) t[++n] = o[i]
+      max = (n > 10 ? 9 : n)
+      for (i = 1; i <= max; i++) {
+        if (l != "" && length(l) + 3 + length(t[i]) > ancho) { print l; l = "" }
+        l = (l == "" ? t[i] : l "   " t[i])
+      }
+      if (n > max) {
+        x = "+" (n - max) " más"
+        if (length(l) + 3 + length(x) > ancho) { print l; l = x } else l = l "   " x
+      }
+      if (l != "") print l
+    }' "$datos/capas"
+}
+
 # hasta N [DESDE]: espera a que acabe el compás N-1 (el último de una canción de N compases) de una canción que empieza
 # en el compás DESDE (0 si no se dice; lo pone quien la toca, con resetCycles o setCycle). Hasta que no se apunta un
 # compás de [DESDE, DESDE+1), lo que suena es lo de antes y no cuenta. Sale con 1 si en ESTUDIO_COMPAS_ESPERA segundos
@@ -86,7 +127,10 @@ case "${1:-}" in
     [[ ${2:-} =~ ^[0-9]+$ ]] && [[ ${3:-0} =~ ^[0-9]+$ ]] || { echo "uso: compas.sh hasta N [DESDE]" >&2; exit 2; }
     hasta "$2" "${3:-0}" ;;
   linea) linea "${2:-}" ;;
+  estado) estado "${2:-}" ;;
   pane)
     while true; do printf '\033[H\033[2J%s' "$(linea "${2:-}")"; sleep 0.5; done ;;
-  *) echo "uso: compas.sh ahora | hasta N [DESDE] | linea [CANCIÓN] | pane [CANCIÓN]" >&2; exit 2 ;;
+  pane-estado)
+    while true; do printf '\033[H\033[2J%s' "$(estado "${2:-}")"; sleep 1; done ;;
+  *) echo "uso: compas.sh ahora | hasta N [DESDE] | linea | estado | pane | pane-estado [CANCIÓN]" >&2; exit 2 ;;
 esac

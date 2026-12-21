@@ -22,3 +22,32 @@ putStrLn ("estudio: Tidal manda a SuperDirt en " ++ show estudioPuerto ++ ", con
 calla ids = streamMutes tidalInst ids
 soloEstas ids = streamUnsoloAll tidalInst >> mapM_ (streamSolo tidalInst) ids
 todoSuena = streamUnmuteAll tidalInst >> streamUnsoloAll tidalInst
+-- El estado de las capas para el panel del directo (compas.sh estado): con ESTUDIO_CAPAS (el Tidal del panel de
+-- .#dev, el de .#tocar), cada segundo una línea por capa en ese fichero: «nombre<TAB>estado», y estado es suena (tiene
+-- notas en este compás o el siguiente), calla (silence o nada que tocar), mute o solo. Se escribe aparte y se renombra:
+-- quien lo lee nunca ve uno a medias.
+import qualified Sound.Tidal.Stream.Types as EstudioT
+import qualified Control.Concurrent.MVar as EstudioM
+import qualified Data.Map.Strict as EstudioMapa
+import qualified Control.Concurrent as EstudioHilo
+import qualified Control.Exception as EstudioError
+import qualified System.Directory as EstudioDir
+estudioCapas <- EstudioEntorno.lookupEnv "ESTUDIO_CAPAS"
+:{
+estudioEstado ahora (nombre, ps)
+  | EstudioT.psSolo ps = nombre ++ "\tsolo"
+  | EstudioT.psMute ps = nombre ++ "\tmute"
+  | null (queryArc (EstudioT.psPattern ps) (Arc ahora (ahora + 2))) = nombre ++ "\tcalla"
+  | otherwise = nombre ++ "\tsuena"
+:}
+:{
+estudioApuntaCapas f = EstudioHilo.forkIO $ sequence_ $ repeat $ do
+  _ <- EstudioError.try (do
+      ahora <- streamGetNow tidalInst
+      capas <- EstudioM.readMVar (EstudioT.sPMapMV tidalInst)
+      let texto = unlines (map (estudioEstado (sam ahora)) (EstudioMapa.toList capas))
+      writeFile (f ++ ".nuevo") texto
+      EstudioDir.renameFile (f ++ ".nuevo") f) :: IO (Either EstudioError.SomeException ())
+  EstudioHilo.threadDelay 1000000
+:}
+maybe (return ()) (\f -> estudioApuntaCapas f >> return ()) estudioCapas

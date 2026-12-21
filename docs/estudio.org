@@ -328,6 +328,10 @@ escritorio) y el audio solo del limitador (nunca el micro). El botón de emitir 
   comentarios =--= y una línea =--= sola que la cierra. Cada segundo pasa a =.data/subtitulo.txt= (sin los =--=) y OBS
   lo lee de ahí (la fuente «Subtítulo»), sin hacer nada a mano. Sin cabecera, no sale. =--subtitulo FICHERO= dice qué
   saldría.
+- Chat: el de Twitch a la derecha, del canal de =ESTUDIO_TWITCH_CANAL= o =~/.config/estudio/twitch-canal= (sin canal,
+  sin chat). La primera vez, en OBS: clic derecho en «Chat» > Interactuar > Reject (el aviso de cookies de Twitch).
+- Escritorio: =ESTUDIO_DIRECTO_PANTALLA=:0= emite esa pantalla en vez de la propia (todo lo que se vea en ella) y
+  =ESTUDIO_DIRECTO_ZONA=X,Y,ANCHO,ALTO= solo esa parte.
 - Ejemplo: =nix run .#directo -- --ensayo tidal/mi-cancion.tidal=
 
 ** =nix run .#enviar=

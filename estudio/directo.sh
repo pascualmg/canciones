@@ -23,7 +23,13 @@
 # El subtítulo: abajo, en grande, la cabecera del último cambio (la línea «-- ═══ TÍTULO ═══», su explicación en
 # comentarios y una línea «--» que la cierra) de .data/jam-cambio.tidal (ESTUDIO_DIRECTO_SUBTITULO_DE, otro fichero).
 # Cada segundo, si el fichero ha cambiado, se saca a .data/subtitulo.txt (estudio/subtitulo.awk, sin los «--») y OBS
-# lo lee de ahí (una fuente de texto, «Subtítulo»). Sin cabecera, sin subtítulo. «--subtitulo FICHERO» dice qué saldría.
+# lo lee de ahí (una fuente de texto, «Subtítulo»), sobre una franja oscura. Sin cabecera, sin subtítulo.
+# «--subtitulo FICHERO» dice qué saldría. El chat de Twitch, a la derecha: su ventana aparte, de solo lectura y sin
+# cuenta, del canal de ESTUDIO_TWITCH_CANAL o de ~/.config/estudio/twitch-canal (nunca en el repo); sin canal, sin chat.
+#
+# El escritorio en vez de la pantalla propia: ESTUDIO_DIRECTO_PANTALLA=:0 emite esa pantalla X (lo que se vea en ella,
+# avisos incluidos: lo decide quien emite) y no abre ni coloca ventanas; ESTUDIO_DIRECTO_ZONA=X,Y,ANCHO,ALTO, solo esa
+# parte (escalada a 1920x1080: mejor de 16:9, y sin las barras del escritorio).
 #
 # La calidad (ESTUDIO_DIRECTO_CALIDAD): 720p por defecto (escalada de la pantalla de 1080) a 3000 kbps, para que el
 # sonido llegue aunque la conexión de quien lo ve vaya justa; 1080p a 6000 o 480p a 1500. Los bitrates, también
@@ -97,7 +103,7 @@ while [ $# -gt 0 ]; do
     --comprobar) comprobar=si ;;
     --plan-projectm) plan_projectm < "${2:?uso: --plan-projectm FICHERO (la salida de pw-link -l)}"; exit 0 ;;
     --subtitulo) awk -f "${ESTUDIO_SUBTITULO_AWK:?se lanza con nix run .#directo}" "${2:?uso: --subtitulo FICHERO}"; exit ;;
-    -h | --help) sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,49p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) uso ;;
     *) cancion=$1 ;;
   esac
@@ -132,7 +138,42 @@ codificador() {
 }
 
 # Las escenas para la pantalla PANTALLA (":N"): la plantilla con la pantalla y la fuente de audio puestas.
-escenas_para() { sed -e "s|@PANTALLA@|$1|g" -e "s|@FUENTE@|$fuente|g" -e "s|@SUBTITULO@|$subtitulo|g" "$escenas"; }
+#   Con una zona (ESTUDIO_DIRECTO_ZONA, «X,Y,ANCHO,ALTO» de una pantalla de $2x$3), se emite solo esa parte, escalada
+#   a la pantalla del directo; con el canal de Twitch (twitch_canal), su chat; sin canal, sin chat.
+escenas_para() {
+  local zona=${ESTUDIO_DIRECTO_ZONA:-} x=0 y=0 an=0 al=0 chat=""
+  [ -z "$zona" ] || IFS=, read -r x y an al <<< "$zona"
+  chat=$(twitch_canal) && chat="https://www.twitch.tv/popout/$chat/chat?popout="
+  sed -e "s|@PANTALLA@|$1|g" -e "s|@FUENTE@|$fuente|g" -e "s|@SUBTITULO@|$subtitulo|g" -e "s|@CHAT@|$chat|g" \
+    "$escenas" | jq --arg zona "$zona" --argjson x "$x" --argjson y "$y" --argjson an "$an" --argjson al "$al" \
+      --argjson pan "${2:-0}" --argjson pal "${3:-0}" --arg chat "$chat" --argjson w "$ancho" --argjson h "$alto" '
+    (if $zona == "" then . else
+      (.sources[0].settings.items[] | select(.name == "Pantalla del directo")) |= (. + {
+        crop_left: $x, crop_top: $y, crop_right: ($pan - $x - $an), crop_bottom: ($pal - $y - $al),
+        bounds_type: 2, bounds_align: 0, bounds: { x: $w, y: $h } })
+    end)
+    | if $chat != "" then . else
+        .sources |= map(select(.name != "Chat")) | .sources[0].settings.items |= map(select(.name != "Chat"))
+      end'
+}
+
+# El canal de Twitch para el chat (solo lectura, sin cuenta): ESTUDIO_TWITCH_CANAL o la primera línea de
+# ~/.config/estudio/twitch-canal (ESTUDIO_TWITCH_CANAL_FICHERO). Nunca va en el repo. Sin canal, sale con 1.
+twitch_canal() {
+  local c=${ESTUDIO_TWITCH_CANAL:-} f="${ESTUDIO_TWITCH_CANAL_FICHERO:-${XDG_CONFIG_HOME:-$HOME/.config}/estudio/twitch-canal}"
+  [ -n "$c" ] || { [ -f "$f" ] && c=$(head -n 1 "$f" | tr -d '[:space:]'); }
+  [[ $c =~ ^[A-Za-z0-9_]{3,25}$ ]] || return 1
+  echo "$c"
+}
+
+# La zona del escritorio que se emite: «X,Y,ANCHO,ALTO» en números y dentro de la pantalla (ANCHO x ALTO de $1 y $2).
+zona_valida() {
+  local x y an al
+  [ -n "${ESTUDIO_DIRECTO_ZONA:-}" ] || return 0
+  [[ $ESTUDIO_DIRECTO_ZONA =~ ^[0-9]+,[0-9]+,[0-9]+,[0-9]+$ ]] || return 1
+  IFS=, read -r x y an al <<< "$ESTUDIO_DIRECTO_ZONA"
+  [ "$an" -gt 0 ] && [ "$al" -gt 0 ] && [ $((x + an)) -le "$1" ] && [ $((y + al)) -le "$2" ]
+}
 
 # El subtítulo: cada segundo, la cabecera del cambio (subtitulo_de) y, si es otra, a subtitulo (de una vez, con mv:
 # OBS nunca lee uno a medias). Sin fichero o sin cabecera, vacío.
@@ -157,8 +198,8 @@ comprueba_escenas() {
   falta=$(jq -r '[.sources[].name] as $n | .sources[] | select(.id == "scene") | .settings.items[].name |
     select(. as $i | $n | index($i) | not)' "$f")
   [ -z "$falta" ] || { echo "directo: la escena nombra fuentes que no existen: $(tr '\n' ' ' <<< "$falta")"; mal=1; }
-  # Cada tipo de fuente, del OBS del flake (su plugin lo trae); y solo estos: la escena, la pantalla, el audio y el
-  # subtítulo.
+  # Cada tipo de fuente, del OBS del flake (su plugin lo trae); y solo estos: la escena, la pantalla, el audio, el
+  # subtítulo, su franja y el chat.
   tipos=$(jq -r '.sources[].id' "$f" | sort -u)
   for id in $tipos; do
     case "$id" in
@@ -175,7 +216,15 @@ comprueba_escenas() {
         if grep -qa text_ft2_source "$ESTUDIO_OBS_PLUGINS/text-freetype2.so" 2>/dev/null; then
           echo "directo: fuente de texto text_ft2_source: la trae el OBS del flake (text-freetype2)"
         else echo "directo: la fuente text_ft2_source no está en el OBS del flake"; mal=1; fi ;;
-      *) echo "directo: fuente de tipo $id: el directo no la admite (solo la pantalla del directo, el audio del limitador y el subtítulo)"; mal=1 ;;
+      color_source)
+        if grep -qa color_source "$ESTUDIO_OBS_PLUGINS/image-source.so" 2>/dev/null; then
+          echo "directo: fuente de color color_source: la trae el OBS del flake (image-source)"
+        else echo "directo: la fuente color_source no está en el OBS del flake"; mal=1; fi ;;
+      browser_source)
+        if grep -qa browser_source "$ESTUDIO_OBS_PLUGINS/obs-browser.so" 2>/dev/null; then
+          echo "directo: fuente de navegador browser_source: la trae el OBS del flake (obs-browser)"
+        else echo "directo: la fuente browser_source no está en el OBS del flake"; mal=1; fi ;;
+      *) echo "directo: fuente de tipo $id: el directo no la admite (solo la pantalla, el audio del limitador, el subtítulo con su franja y el chat)"; mal=1 ;;
     esac
   done
   # Audio: solo la fuente del limitador. Ni el audio del escritorio ni el micro (los globales de OBS), ni otra entrada.
@@ -190,10 +239,15 @@ comprueba_escenas() {
   jq -e '[.sources[] | select(.id == "pulse_input_capture")] | length > 0' "$f" >/dev/null ||
     { echo "directo: las escenas no tienen el audio del estudio"; mal=1; }
   # Vídeo: solo la pantalla del directo, sin el ratón; nunca la del escritorio (con advanced y server, xshm captura
-  # otra pantalla X; sin ellos, la de quien abre OBS).
+  # otra pantalla X; sin ellos, la de quien abre OBS), salvo si quien emite lo pide (ESTUDIO_DIRECTO_PANTALLA).
   while IFS=$'\t' read -r nombre avanzado servidor cursor; do
     if [ "$avanzado" = true ] && [ "$servidor" = "$pantalla" ] && [ "$cursor" = false ]; then
-      echo "directo: vídeo «$nombre»: la pantalla del directo ($servidor), sin el ratón; nunca la del escritorio"
+      if [ -n "${ESTUDIO_DIRECTO_PANTALLA:-}" ]; then
+        echo "directo: vídeo «$nombre»: el escritorio $servidor (ESTUDIO_DIRECTO_PANTALLA), sin el ratón;" \
+          "zona ${ESTUDIO_DIRECTO_ZONA:-la pantalla entera}. Sale lo que se vea en él, avisos incluidos"
+      else
+        echo "directo: vídeo «$nombre»: la pantalla del directo ($servidor), sin el ratón; nunca la del escritorio"
+      fi
     else
       echo "directo: vídeo «$nombre»: NO es la pantalla del directo (advanced $avanzado, server «$servidor», ratón $cursor)"; mal=1
     fi
@@ -205,6 +259,14 @@ comprueba_escenas() {
       echo "directo: texto «$nombre»: el subtítulo, de $subtitulo (la cabecera de $subtitulo_de)"
     else echo "directo: texto «$nombre»: no lee el subtítulo (from_file $de_fichero, «$fichero»)"; mal=1; fi
   done < <(jq -r '.sources[] | select(.id == "text_ft2_source") | [.name, (.settings.from_file // false), (.settings.text_file // "")] | map(tostring) | @tsv' "$f")
+  # Navegador: solo el chat de Twitch en su ventana aparte (de solo lectura, sin cuenta) y sin sonido.
+  while IFS=$'\t' read -r nombre url audio; do
+    if [[ $url =~ ^https://www\.twitch\.tv/popout/[A-Za-z0-9_]+/chat\?popout=$ ]] && [ "$audio" = false ]; then
+      echo "directo: navegador «$nombre»: el chat de Twitch ($url), solo lectura y sin sonido"
+    else echo "directo: navegador «$nombre»: no es el chat de Twitch sin sonido («$url», audio $audio)"; mal=1; fi
+  done < <(jq -r '.sources[] | select(.id == "browser_source") | [.name, (.settings.url // ""), (.settings.reroute_audio // false)] | map(tostring) | @tsv' "$f")
+  jq -e '[.sources[] | select(.id == "browser_source")] | length > 0' "$f" >/dev/null ||
+    echo "directo: sin chat (no hay canal de Twitch: ESTUDIO_TWITCH_CANAL o ~/.config/estudio/twitch-canal)"
   return $mal
 }
 
@@ -239,7 +301,7 @@ prepara_obs() {
   pon_ini "$p" SimpleOutput "FilePath=$raiz/video" "RecFormat2=mkv" "StreamEncoder=$cod" "RecEncoder=$cod" \
     "RecQuality=Stream" "VBitrate=$video_kbps" "ABitrate=$audio_kbps" "FileNameWithoutSpace=true"
   mkdir -p "$obsdir/basic/scenes"
-  escenas_para "$pantalla" > "$obsdir/basic/scenes/Estudio.json"
+  escenas_para "$pantalla" "$pan_an" "$pan_al" > "$obsdir/basic/scenes/Estudio.json"
   # El servicio de emisión: el service.json del OBS de quien emite (ESTUDIO_TWITCH_SERVICIO), enlazado y nunca leído
   # ni copiado; si no, el fichero de la clave; si no, el que ya hubiera (la clave escrita en OBS) o uno sin clave.
   local servicio_json="$obsdir/basic/profiles/Estudio/service.json"
@@ -311,12 +373,22 @@ if [ -n "$comprobar" ]; then
   echo "directo: OBS $ESTUDIO_OBS_VERSION: $ESTUDIO_OBS"
   echo "directo: codificador: $(codificador) (NVENC si hay codificador de NVIDIA; si no, x264)"
   tmpd=$(mktemp -d); trap 'rm -rf "$tmpd"' EXIT
-  escenas_para ":99" > "$tmpd/escenas.json"
-  comprueba_escenas "$tmpd/escenas.json" ":99" || mal=1
+  # La pantalla: una de mentira (:99, la del Xvfb) o el escritorio de ESTUDIO_DIRECTO_PANTALLA, con su tamaño.
+  pc=":99" pan_an=$ancho pan_al=$alto
+  if [ -n "${ESTUDIO_DIRECTO_PANTALLA:-}" ]; then
+    pc=$ESTUDIO_DIRECTO_PANTALLA
+    read -r pan_an pan_al < <(DISPLAY=$pc xdotool getdisplaygeometry 2>/dev/null) ||
+      { echo "directo: no hay pantalla $pc (ESTUDIO_DIRECTO_PANTALLA)"; mal=1; }
+  fi
+  if ! zona_valida "$pan_an" "$pan_al"; then
+    echo "directo: ESTUDIO_DIRECTO_ZONA=$ESTUDIO_DIRECTO_ZONA no es «X,Y,ANCHO,ALTO» dentro de ${pan_an}x$pan_al"; mal=1
+  fi
+  escenas_para "$pc" "$pan_an" "$pan_al" > "$tmpd/escenas.json"
+  comprueba_escenas "$tmpd/escenas.json" "$pc" || mal=1
   comprueba_clave || mal=1
   # El perfil y el servicio que tendría OBS, hechos en un temporal (sin tocar .data): se dicen sin enseñar la clave.
   if [ "$mal" -eq 0 ]; then
-    obsdir="$tmpd/obs-studio" prepara_obs ":99" >/dev/null
+    obsdir="$tmpd/obs-studio" pantalla=$pc prepara_obs "$pc" >/dev/null
     perfil="$tmpd/obs-studio/basic/profiles/Estudio"
     awk -F= '/^\[/ { s = $0 } (s == "[Video]" && $1 ~ /^Output/) || (s == "[SimpleOutput]" && $1 ~ /Bitrate$/) { printf "%s=%s ", $1, $2 }
       END { print "" }' "$perfil/basic.ini" | sed "s/^/directo: perfil de OBS: /; s/ $//"
@@ -361,13 +433,27 @@ para() {
 trap para EXIT
 trap 'exit 130' INT TERM
 
-# La pantalla del directo: Xvfb elige un número libre y lo escribe en el descriptor 5.
-rm -f "$datos/pantalla"
-Xvfb -displayfd 5 -screen 0 "${ancho}x${alto}x24" -nolisten tcp 5>"$datos/pantalla" >"$datos/xvfb.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 100); do [ -s "$datos/pantalla" ] && break; sleep 0.1; done
-[ -s "$datos/pantalla" ] || { echo "directo: la pantalla del directo (Xvfb) no arranca: $datos/xvfb.log" >&2; exit 1; }
-pantalla=":$(tr -dc 0-9 < "$datos/pantalla")"
+# La pantalla del directo: Xvfb elige un número libre y lo escribe en el descriptor 5. Con ESTUDIO_DIRECTO_PANTALLA
+# (p. ej. «:0»), el escritorio de quien emite: no se abre ni se coloca nada (el editor, projectM, cava y el panel ya
+# están en el escritorio que se vea) y se emite esa pantalla, o la parte de ESTUDIO_DIRECTO_ZONA.
+pan_an=$ancho pan_al=$alto
+if [ -n "${ESTUDIO_DIRECTO_PANTALLA:-}" ]; then
+  pantalla=$ESTUDIO_DIRECTO_PANTALLA
+  read -r pan_an pan_al < <(DISPLAY=$pantalla xdotool getdisplaygeometry 2>/dev/null) ||
+    { echo "directo: no hay pantalla $pantalla (ESTUDIO_DIRECTO_PANTALLA)" >&2; exit 1; }
+  zona_valida "$pan_an" "$pan_al" || {
+    echo "directo: ESTUDIO_DIRECTO_ZONA=$ESTUDIO_DIRECTO_ZONA no es «X,Y,ANCHO,ALTO» dentro de ${pan_an}x$pan_al" >&2
+    exit 1
+  }
+  date > "$datos/pantalla"
+else
+  rm -f "$datos/pantalla"
+  Xvfb -displayfd 5 -screen 0 "${ancho}x${alto}x24" -nolisten tcp 5>"$datos/pantalla" >"$datos/xvfb.log" 2>&1 &
+  pids+=($!)
+  for _ in $(seq 100); do [ -s "$datos/pantalla" ] && break; sleep 0.1; done
+  [ -s "$datos/pantalla" ] || { echo "directo: la pantalla del directo (Xvfb) no arranca: $datos/xvfb.log" >&2; exit 1; }
+  pantalla=":$(tr -dc 0-9 < "$datos/pantalla")"
+fi
 
 # La fuente de audio: un loopback de PipeWire (entrada sin enchufar sola; salida, una fuente de audio con prioridad
 # mínima, para que nunca pase a ser el micro por defecto de nadie).
@@ -399,6 +485,7 @@ cables() {
 cables >"$datos/cables.log" 2>&1 &
 pids+=($!)
 
+if [ -z "${ESTUDIO_DIRECTO_PANTALLA:-}" ]; then
 # Las tres ventanas, en la pantalla del directo. Sin gestor de ventanas, se colocan con xdotool, y no una vez: Spacemacs
 # cambia el tamaño de su ventana al acabar de cargar. Cada 3 s, cada una a su sitio y projectM y cava por encima.
 ventanas() { # «PID X Y ANCHO ALTO» por línea
@@ -447,6 +534,7 @@ ventanas "$ed 0 0 1280 $alto
 $pm 1280 0 640 540
 $cv 1280 540 640 540" >"$datos/ventanas.log" 2>&1 &
 pids+=($!)
+fi
 
 # El subtítulo, antes de abrir OBS: así, al abrirse, su fuente de texto ya tiene fichero.
 subtitulos >"$datos/subtitulo.log" 2>&1 &

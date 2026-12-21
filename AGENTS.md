@@ -62,7 +62,15 @@ nada, y le añade cada truco o tropiezo nuevo **en cuanto lo aprende**. Es un fi
     El subtítulo del directo: abajo y en grande, la cabecera del último cambio de `.data/jam-cambio.tidal` (la línea
     `-- ═══ λAMBDA · en directo · HH:MM ═══`, la explicación en comentarios `--` y una línea `--` sola que la cierra).
     `.#directo` la pasa cada segundo a `.data/subtitulo.txt` (sin los `--`) y OBS la lee de ahí: nada a mano. Sin
-    cabecera, sin subtítulo. `nix run .#directo -- --subtitulo FICHERO` dice qué saldría.
+    cabecera, sin subtítulo. `nix run .#directo -- --subtitulo FICHERO` dice qué saldría. Detrás, una franja oscura.
+    El chat de Twitch, a la derecha (su ventana aparte, de solo lectura y sin cuenta), del canal de `ESTUDIO_TWITCH_CANAL`
+    o de `~/.config/estudio/twitch-canal` (nunca en el repo); sin canal, sin chat. La primera vez, Twitch saca su aviso
+    de cookies encima: en OBS, clic derecho en «Chat» > Interactuar > Reject (se queda guardado en `.data/directo/obs`).
+    Para emitir el escritorio en vez de la pantalla propia: `ESTUDIO_DIRECTO_PANTALLA=:0` (sale lo que se vea, avisos
+    incluidos) y `ESTUDIO_DIRECTO_ZONA=X,Y,ANCHO,ALTO` (solo esa parte, mejor de 16:9 y sin las barras del escritorio).
+  - El pane del compás de `.#ide` es el panel del estado (`compas.sh estado`): hora, BPM, compás y sección (si cabe) y
+    las capas: ◆ en solo, ○ en mute y ● las que suenan, 10 como mucho («+N más»). Las capas las escribe cada segundo el
+    Tidal del panel de `.#dev` en `.data/capas` (`ESTUDIO_CAPAS`); el del editor, no.
   - **El motor quiere 96 kHz** (`ESTUDIO_TASA`; 0, la que tenga el audio): a 48 kHz, supersaw, `shape` y `crush` hacen
     aliasing. Con JACK, scsynth no elige: va a la del grafo de PipeWire. El registro de `superdirt` dice
     «estudio: scsynth a N Hz» (la que mide scsynth); con `ESTUDIO_PIDE_TASA=1`, `superdirt.sh` además se la pide a

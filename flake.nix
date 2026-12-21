@@ -305,7 +305,8 @@
               availability.restart = "on_failure";
             };
             tidal = {
-              command = "touch \"$ESTUDIO_DATA/tidal.in\" && ${pkgs.coreutils}/bin/tail -n0 -F \"$ESTUDIO_DATA/tidal.in\""
+              # ESTUDIO_CAPAS: el estado de las capas para el panel del directo (lo escribe boot-tidal.ghci cada segundo).
+              command = "export ESTUDIO_CAPAS=\"$ESTUDIO_DATA/capas\"; touch \"$ESTUDIO_DATA/tidal.in\" && ${pkgs.coreutils}/bin/tail -n0 -F \"$ESTUDIO_DATA/tidal.in\""
                 + " | ${ghcTidal}/bin/ghci -ignore-dot-ghci -ghci-script ${bootTidal}";
               depends_on.superdirt.condition = "process_started";
               availability.restart = "on_failure";
@@ -642,6 +643,14 @@
             # El subtítulo: OBS lo lee de .data/subtitulo.txt, que es la cabecera del último cambio sin los «--» (y
             # sin la línea que la cierra ni lo de después).
             grep -q "^directo: texto «Subtítulo»: el subtítulo, de .*/subtitulo.txt" $TMPDIR/a || { echo "directo: sin subtítulo"; exit 1; }
+            # El chat: sin canal, no sale; con canal, su ventana aparte de Twitch y nada más. La zona, dentro de la pantalla.
+            grep -qF "directo: sin chat" $TMPDIR/a || { echo "directo: chat sin canal"; exit 1; }
+            ESTUDIO_TWITCH_CANAL=canal_de_prueba $d --comprobar > $TMPDIR/chat
+            grep -qF "directo: navegador «Chat»: el chat de Twitch (https://www.twitch.tv/popout/canal_de_prueba/chat?popout=), solo lectura y sin sonido" $TMPDIR/chat ||
+              { echo "directo: sin chat con canal"; cat $TMPDIR/chat; exit 1; }
+            if ESTUDIO_TWITCH_CANAL='x/../../otra' $d --comprobar | grep -q navegador; then echo "directo: acepta un canal raro"; exit 1; fi
+            ESTUDIO_DIRECTO_ZONA=0,0,960,540 $d --comprobar > /dev/null || { echo "directo: no acepta una zona buena"; exit 1; }
+            if ESTUDIO_DIRECTO_ZONA=0,0,4000,10 $d --comprobar > /dev/null 2>&1; then echo "directo: acepta una zona fuera"; exit 1; fi
             printf '%s\n' '-- ═══ λAMBDA · en directo · 21:05 ═══' '--' '-- Entra el bajo.' '--   Filtro que se abre.' '--' \
               '-- bajo' 'p "bajo" $ s "x"' > $TMPDIR/cambio.tidal
             printf '%s\n' 'λAMBDA · en directo · 21:05' 'Entra el bajo.' '  Filtro que se abre.' > $TMPDIR/cambio.espera
