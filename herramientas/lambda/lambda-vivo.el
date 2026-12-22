@@ -137,7 +137,10 @@
   "Enciende lambda-vivo en los .tidal de un proyecto con .data/ (para find-file-hook)."
   (when (and buffer-file-name (string-suffix-p ".tidal" buffer-file-name) (not lambda-vivo--timer))
     (let ((raiz (locate-dominating-file buffer-file-name ".data")))
-      (when raiz (lambda-vivo raiz)))))
+      (when raiz
+        ;; El cambio de la jam se lee de arriba: la cabecera con el subtítulo y las capas.
+        (when (string-suffix-p ".data/jam-cambio.tidal" buffer-file-name) (goto-char (point-min)))
+        (lambda-vivo raiz)))))
 
 (defun lambda-vivo (&optional raiz)
   "Activa o quita la vista en vivo de la canción del buffer actual."
