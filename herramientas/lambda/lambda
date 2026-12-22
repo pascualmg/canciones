@@ -28,6 +28,10 @@ en_directo() { [ "${LAMBDA_DIRECTO:-}" = 1 ] || [ -f "$est/directo" ]; }
 bpm_actual() { awk '{printf "%.0f", $2*60*4}' .data/compas 2>/dev/null || echo 0; }
 lista_hs() { local o="[" s=""; for c in "$@"; do o+="$s\"$c\""; s=", "; done; echo "$o]"; }
 
+# El editor del estudio (ide, directo) abre lo que diga .data/cancion: que sea siempre el cambio de la jam, que es
+# donde lambda-vivo pinta las notas (tocar apuntaría el fichero de envío o un temporal).
+ver_jam() { [ -f "$cambio" ] && realpath "$cambio" > .data/cancion || true; }
+
 # Manda un fichero de Tidal tal cual (sin cabecera) y comprueba antes que evalúa.
 mandar() {
   local f=$1
@@ -36,6 +40,7 @@ mandar() {
   # Lo que se manda lleva marcadas las posiciones de cada cadena (para ver en Emacs la nota que suena).
   local env="$est/envio.tidal"; "$aqui/marca-posiciones.pl" < "$f" > "$env"
   nix run .#tocar -- "$env" </dev/null >/dev/null 2>&1 || die "tocar falló"
+  ver_jam
 }
 
 # Guardas musicales sobre el texto del cambio (lecciones de las jams; ver AGENTS.md).
@@ -95,7 +100,7 @@ case "$verbo" in
   vivo)
     # Arranca en el Tidal del panel el hilo que cuenta qué notas suenan (una vez por arranque del panel).
     t=$(mktemp --suffix=.tidal); { cat "$aqui/vivo.ghci"; echo; echo "lambdaVivo \"$raiz/$est/sonando\""; } > "$t"
-    nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1; rm -f "$t"; echo "vivo: Tidal escribe en $est/sonando lo que suena" ;;
+    nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1; rm -f "$t"; ver_jam; echo "vivo: Tidal escribe en $est/sonando lo que suena" ;;
   estado)
     awk '{printf "compás %d · %.0f BPM\n", $1, $2*60*4}' .data/compas
     hz=$(grep -oE 'sample rate = [0-9]+' .data/dev.log | tail -1 | grep -oE '[0-9]+$' || true); echo "motor: ${hz:-?} Hz"
@@ -129,7 +134,7 @@ case "$verbo" in
     fi
     rm -f "$est/directo"; echo "directo cerrado" ;;
   fin)
-    t=$(mktemp --suffix=.tidal); echo hush > "$t"; nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1 || true; rm -f "$t"
+    t=$(mktemp --suffix=.tidal); echo hush > "$t"; nix run .#tocar -- "$t" </dev/null >/dev/null 2>&1 || true; rm -f "$t"; ver_jam
     [ -f "$est/rec.pid" ] && "$0" parar-grabar || true
     "$0" cerrar ;;
   ""|-h|--help|ayuda) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
