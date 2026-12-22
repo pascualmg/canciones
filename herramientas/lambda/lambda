@@ -38,9 +38,11 @@ mandar() {
   local out; out=$(nix run .#check -- "$f" 2>&1 || true)
   grep -q "evalúa" <<<"$out" || { echo "$out" >&2; die "el cambio no evalúa: no mando nada"; }
   # Lo que se manda lleva marcadas las posiciones de cada cadena (para ver en Emacs la nota que suena).
-  local env="$est/envio.tidal"; "$aqui/marca-posiciones.pl" < "$f" > "$env"
-  nix run .#tocar -- "$env" </dev/null >/dev/null 2>&1 || die "tocar falló"
-  ver_jam
+  # Cada envío, un fichero nuevo que se borra al momento: el editor del estudio sigue .data/cancion y, si reabre
+  # siempre el mismo envio.tidal, le salta «changed on disk, reread?» (un diálogo que se ve en el directo).
+  local env; env=$(mktemp "$est/envio-XXXXXX.tidal"); "$aqui/marca-posiciones.pl" < "$f" > "$env"
+  nix run .#tocar -- "$env" </dev/null >/dev/null 2>&1 || { rm -f "$env"; die "tocar falló"; }
+  rm -f "$env"; ver_jam
 }
 
 # Guardas musicales sobre el texto del cambio (lecciones de las jams; ver AGENTS.md).
