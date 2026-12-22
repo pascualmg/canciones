@@ -76,3 +76,11 @@ línea `-- Intro 16 · A 16 · …` de la cabecera) y barra de progreso. Lee `.d
    que se mandó). Las posiciones son del fichero enviado: hay que mirar ese, no la canción original.
 
 Medido en Tidal 1.10: en `"a [b c]"` la `a` es la columna 1 y la línea 1, y `deltaContext x y` les suma `x` e `y`.
+
+## Tropiezo (22-dic): el editor de «nix run .#directo» no carga herramientas/
+En el directo, el Emacs de la pantalla :1 abrió jam-cambio.tidal sin lambda-vivo (no se encendía nada) y sin servidor
+para emacsclient. Arreglo en caliente: en su ventana, con xdotool, `M-:` y
+`(progn (load ".../herramientas/lambda.el") (lambda-vivo ".../canciones/"))`. Pendiente del agente del estudio
+(estudio/ es suyo): que el editor del directo cargue herramientas/*.el como el de .#ide, y que arranque con el punto
+arriba (se abría al final del fichero, donde no se ven las capas). Además, el ffmpeg de aurin no trae x11grab: para
+grabar la pantalla del directo, el de nixpkgs#ffmpeg-full.
