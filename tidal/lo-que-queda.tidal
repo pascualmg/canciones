@@ -1,0 +1,30 @@
+-- Lo que queda · Cielo de piano 3 · vals a 84 negras · Re menor · 64 compases
+-- La esencia de los Piano Collections de NieR: la pena. Un vals lento en menor (Re menor, Si bemol, Sol menor, La siete)
+-- con la melodía que baja por semitonos y ese Do sostenido del final que no consuela. En medio, la grieta: el vals se
+-- para y queda la melodía sola, arriba, como un recuerdo. Cada compás de Tidal es un 3/4.
+-- Recuerdo 8 · Vals 16 · Grieta 16 · Regreso 16 · Silencio 8
+-- 64 compases
+
+setcps (84/60/3)
+
+-- El vals: bajo en la primera parte, el acorde en la segunda y la tercera.
+d1 $ mask "<f!8 t!16 f!16 t!16 f!8>" $ n ("<[d3 [a3,f4] [a3,f4]] [bf2 [f3,d4] [f3,d4]] [g2 [d3,bf3] [d3,bf3]] [a2 [e3,cs4,g4] [e3,cs4,g4]]>" + 60) # s "pn-piano" # gain "0.85 0.55 0.5" # nudge (range 0 0.02 rand) # room 0.4 # orbit 1
+
+-- El recuerdo: los mismos acordes, enteros y lentos, pianissimo.
+d2 $ mask "<t!8 f!56>" $ n ("<[d3,a3,f4] [bf2,f3,d4] [g2,d3,bf3] [a2,e3,cs4]>" + 60) # s "pn-suave" # gain 1 # room 0.6 # size 0.9 # orbit 2
+
+-- La melodía: dos frases; la segunda acaba en el Do sostenido.
+d3 $ mask "<f!8 t!16 f!16 t!16 f!8>" $ n ("<[a5 ~ [g5 f5]] [f5 ~ e5] [d5 ~ [e5 f5]] [e5 ~ ~] [a5 ~ [bf5 a5]] [f5 ~ d5] [g5 [f5 e5] d5] [cs5 ~ ~]>" + 60) # s "pn-piano" # gain 0.95 # nudge (range 0 0.03 rand) # room 0.45 # orbit 3
+
+-- La grieta: el vals se para; la melodía, una octava arriba y sola, sobre un acorde que no se mueve.
+d4 $ mask "<f!24 t!16 f!24>" $ n ("<[a6 ~ [g6 f6]] [f6 ~ e6] [d6 ~ [e6 f6]] [e6 ~ ~] [a6 ~ [bf6 a6]] [f6 ~ d6] [g6 [f6 e6] d6] [cs6 ~ ~]>" + 60) # s "pn-suave" # gain 1.05 # room 0.7 # size 0.95 # orbit 4
+
+d5 $ mask "<f!24 t!16 f!24>" $ slow 2 $ n ("[d2,a2,d3] ~ ~" + 60) # s "pn-suave" # gain 0.9 # room 0.7 # orbit 5
+
+-- El regreso: el arpa llora arpegios hacia abajo detrás del vals.
+d6 $ mask "<f!40 t!16 f!8>" $ n ("<[f5 d5 a4] [f5 d5 bf4] [d5 bf4 g4] [g5 e5 cs5]>" + 60) # s "pn-arpa" # gain 0.6 # pan 0.7 # room 0.6 # delay 0.25 # delaytime (1/3) # delayfeedback 0.3 # orbit 6
+
+-- Silencio: un Re menor que se apaga y una campana.
+d7 $ mask "<f!56 t!8>" $ slow 4 $ n ("[d3,a3,d4,f4] ~ ~" + 60) # s "pn-suave" # gain (slow 8 $ range 1 0.5 saw) # room 0.7 # size 0.95 # orbit 7
+
+d8 $ mask "<f!56 t f!7>" $ s "pn-campanas" # n 7 # gain 0.5 # room 0.8 # orbit 8

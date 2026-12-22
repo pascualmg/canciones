@@ -1,0 +1,25 @@
+-- Hojas al sol · Cielo de piano 4 · 70 BPM · Do mayor pentatónica · 64 compases
+-- La esencia de lo que Kumi Tanioka hizo para Minecraft: música que no empuja. Notas sueltas de la pentatónica que caen
+-- cuando quieren (azar, pero con escala), silencios largos y un acorde que respira debajo. Como estar en un claro del
+-- bosque y que la luz se mueva entre las hojas. Aquí el azar es el compositor: cada vuelta suena distinta.
+-- Claro 8 · Hojas 24 · Sol 24 · Tarde 8
+-- 64 compases
+
+setcps (70/60/4)
+
+-- El acorde que respira: dos compases cada uno, pianissimo.
+d1 $ slow 2 $ n ("<[c3,g3,e4,d5] [a2,e3,c4,g4] [f2,c3,a3,e4] [g2,d3,b3,d4]>" + 60) # s "pn-suave" # gain 0.95 # room 0.6 # size 0.9 # orbit 1
+
+-- Las hojas: notas de la pentatónica que caen al azar (la mitad no suenan).
+d2 $ mask "<f!8 t!56>" $ degradeBy 0.55 $ n (toScale [0,2,4,7,9] (segment 8 $ irand 8) + 72) # s "pn-piano" # gain (range 0.6 0.9 rand) # nudge (range 0 0.04 rand) # room 0.5 # size 0.85 # pan (range 0.3 0.7 rand) # orbit 2
+
+-- La marimba: un ciclo de cinco notas sobre ocho pasos, que nunca cae igual.
+d3 $ mask "<f!8 t!48 f!8>" $ n (toScale [0,2,4,7,9] "{0 2 4 3 1}%8" + 60) # s "pn-marimba" # gain "0.7 ~ 0.5 ~ 0.6 ~ 0.5 ~" # room 0.4 # pan 0.35 # orbit 3
+
+-- El sol: el arpa sube despacio y el glockenspiel brilla arriba, a veces.
+d4 $ mask "<f!32 t!24 f!8>" $ n (toScale [0,2,4,7,9] "<[0 2 4 5 7 ~ ~ ~] [~ ~ ~ ~ 5 7 9 ~]>" + 48) # s "pn-arpa" # gain 0.7 # room 0.6 # size 0.9 # pan 0.65 # orbit 4
+
+d5 $ mask "<f!32 t!24 f!8>" $ degradeBy 0.7 $ n (toScale [0,2,4,7,9] (segment 4 $ irand 6) + 96) # s "pn-glock" # gain 0.5 # room 0.7 # delay 0.4 # delaytime (3/8) # delayfeedback 0.4 # orbit 5
+
+-- La tarde: solo el acorde y una campana de vez en cuando.
+d6 $ mask "<t f!7 t f!23 t f!23 t f!7>" $ s "pn-campanas" # n "<1 4 9 12>" # gain 0.55 # room 0.8 # size 0.95 # orbit 6

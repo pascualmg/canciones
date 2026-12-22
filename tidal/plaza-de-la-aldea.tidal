@@ -1,0 +1,30 @@
+-- Plaza de la aldea · Cielo de piano 2 · 6/8 a 66 negras con puntillo · Sol mixolidio · 64 compases
+-- La esencia de Final Fantasy Crystal Chronicles: música de aldea con aire celta. Compás de 6/8 que se balancea, un modo
+-- antiguo (mixolidio: la escala mayor con la séptima bajada, ese Fa natural en Sol) y una melodía de danza que se canta
+-- sola. El arpa hace de laúd y el bombo suave de pandero. Cada compás de Tidal es un 6/8: seis corcheas.
+-- Plaza 8 · Danza 16 · Corro 16 · Fiesta 16 · Adiós 8
+-- 64 compases
+
+setcps (66/60/2)
+
+-- La mano izquierda: quinta abierta y décima, Sol, Fa, Do, Sol.
+d1 $ mask "<t!56 f!8>" $ n ("<[g2 d3 g3 b3 g3 d3] [f2 c3 f3 a3 f3 c3] [c3 g3 c4 e4 c4 g3] [g2 d3 g3 b3 g3 d3]>" + 60) # s "pn-piano" # gain "0.8 0.5 0.6 0.55 0.6 0.5" # nudge (range 0 0.02 rand) # room 0.3 # orbit 1
+
+-- La danza: ocho compases, ritmo de giga (larga, corta).
+d2 $ mask "<f!8 t!16 f!16 t!16 f!8>" $ n ("<[g5 ~ a5 b5 ~ g5] [a5 ~ f5 c5 ~ f5] [e5 ~ g5 c6 b5 a5] [g5 ~ ~ d5 ~ ~] [g5 ~ a5 b5 ~ d6] [c6 ~ a5 f5 ~ a5] [g5 ~ e5 c5 d5 e5] [g5 ~ ~ ~ ~ ~]>" + 60) # s "pn-piano" # gain 0.95 # nudge (range 0 0.03 rand) # room 0.35 # orbit 2
+
+-- El corro: la marimba responde a la danza, el arpa rasguea como un laúd.
+d3 $ mask "<f!24 t!16 f!24>" $ n ("<[~ ~ ~ d6 c6 b5] [~ ~ ~ c6 a5 f5] [~ ~ ~ e6 d6 c6] [b5 ~ a5 g5 ~ ~]>" + 60) # s "pn-marimba" # gain 0.85 # room 0.4 # pan 0.65 # orbit 3
+
+d4 $ mask "<f!24 t!32 f!8>" $ n ("<[g4,b4,d5] ~ [g4,b4,d5] [g4,b4,d5] ~ [g4,b4,d5]>" + "<0 -2 -7 0>" + 60) # s "pn-arpa" # gain 0.65 # pan 0.35 # room 0.4 # orbit 4
+
+-- El pandero: bombo suave en las dos partes del 6/8, aro en la fiesta.
+d5 $ mask "<f!8 t!48 f!8>" $ s "bat-kick-reso ~ ~ [bat-kick-reso ~ ~]" # n "<0 1 2 1>" # gain 0.85 # room 0.3 # orbit 5
+
+d6 $ mask "<f!40 t!16 f!8>" $ s "~ ~ bat-snare-rim-l ~ bat-snare-rim-l bat-snare-rim-l" # n "<1 2 3>" # gain "0.6 0.45 0.55" # room 0.3 # orbit 6
+
+-- La fiesta: el glockenspiel dobla la danza dos octavas arriba.
+d7 $ mask "<f!40 t!16 f!8>" $ n ("<[g7 ~ ~ b7 ~ ~] [a7 ~ ~ f7 ~ ~] [e7 ~ ~ c8 ~ ~] [g7 ~ ~ ~ ~ ~]>" + 60) # s "pn-glock" # gain 0.5 # room 0.6 # orbit 7
+
+-- Adiós: el acorde de Sol, que se va.
+d8 $ mask "<f!56 t!8>" $ slow 2 $ n ("[g2,d3,b3,d4,g4] ~ ~ ~ ~ ~" + 60) # s "pn-suave" # gain (slow 8 $ range 1 0.6 saw) # room 0.6 # size 0.9 # orbit 8

@@ -18,3 +18,10 @@ Cada fichero es una nota y se llama como su número MIDI (=036.wav=), así que c
 | =gtr-nota= | la misma guitarra, notas sueltas | Carbonthief, foro de Renoise | CC0 |
 | =vsco-violines=, =vsco-chelos= | secciones de cuerda con vibrato | VSCO 2 Community Edition (Versilian Studios) | CC0 |
 | =bat-*= | batería acústica (bombo, caja, charles) | «Acoustic Kit Two Handed», crash_noise_division, foro de Renoise | CC0 |
+| =pn-piano=, =pn-suave= | piano vertical, dinámica media y pianissimo (Simon Dalzell / Ivy Audio) | VSCO 2 Community Edition (Versilian Studios) | CC0 |
+| =pn-arpa=, =pn-glock=, =pn-marimba= | arpa, glockenspiel y marimba | VSCO 2 Community Edition (Versilian Studios) | CC0 |
+| =pn-campanas= | campanas nepalíes (sin afinar, por índice) | VSCO 2 Community Edition (Versilian Studios) | CC0 |
+
+Ojo: SuperDirt elige con =n= el fichero por *orden* en la carpeta, no por su nombre. En las carpetas con huecos (=gtr-*=,
+=vsco-*=) =n 0= es la nota grabada más grave, no el Do. Las =pn-*= no tienen huecos (=herramientas/bajar-piano.sh= rellena
+las 128 notas desde la grabada más cercana), así que en ellas =n= es la nota MIDI: =n ("d5" + 60)=.

@@ -1,0 +1,29 @@
+-- Ventana de mañana · Cielo de piano 1 · 76 BPM · Re mayor · 64 compases
+-- La primera del experimento «Cielo de piano»: la esencia de los discos de piano de Kumi Tanioka. El rasgo es la cuna: la
+-- mano izquierda se mece (fundamental, quinta, décima) bajo acordes que no cierran (Re maj9, Sol maj7, Si m7, La sus4)
+-- y arriba una melodía pentatónica con mucho aire. Piano vertical, arpa, glockenspiel y campanas de VSCO (CC0).
+-- Para que suene: herramientas/bajar-piano.sh (las pn-*, con n = nota MIDI: "d5" + 60 es el Re de encima del Do central).
+-- Amanecer 8 · Tema 16 · Ventana 16 · Vuelta 16 · Final 8
+-- 64 compases
+
+setcps (76/60/4)
+
+-- La cuna: mano izquierda en corcheas, un acorde por compás.
+d1 $ mask "<t!56 f!8>" $ n ("<[d3 a3 fs4 a3 e4 a3 fs4 a3] [g2 d3 b3 d3 fs4 d3 b3 d3] [b2 fs3 d4 fs3 a3 fs3 d4 fs3] [a2 e3 d4 e3 cs4 e3 a3 e3]>" + 60) # s "pn-piano" # gain "0.8 0.55 0.65 0.5 0.6 0.5 0.6 0.5" # nudge (range 0 0.025 rand) # room 0.35 # size 0.8 # orbit 1
+
+-- El tema: dos frases de cuatro compases, pregunta y respuesta.
+d2 $ mask "<f!8 t!16 f!16 t!16 f!8>" $ n ("<[fs5 ~ ~ e5 d5 ~ a4 ~] [b4 ~ ~ ~ d5 ~ e5 ~] [fs5 ~ a5 ~ fs5 ~ e5 d5] [e5 ~ ~ ~ ~ ~ ~ ~] [fs5 ~ ~ e5 d5 ~ b4 ~] [d5 ~ ~ ~ ~ e5 fs5 ~] [a5 ~ ~ b5 a5 ~ fs5 ~] [e5 ~ ~ d5 d5 ~ ~ ~]>" + 60) # s "pn-piano" # gain 0.95 # nudge (range 0 0.03 rand) # room 0.4 # size 0.8 # orbit 2
+
+-- La ventana: el tema baja una octava, pianissimo, y el arpa abre los acordes.
+d3 $ mask "<f!24 t!16 f!24>" $ n ("<[fs4 ~ ~ e4 d4 ~ a3 ~] [b3 ~ ~ ~ d4 ~ e4 ~] [fs4 ~ a4 ~ fs4 ~ e4 d4] [e4 ~ ~ ~ ~ ~ ~ ~]>" + 60) # s "pn-suave" # gain 1.05 # room 0.45 # orbit 3
+
+d4 $ mask "<f!24 t!32 f!8>" $ (1/16) ~> n ("<[d4 a4 cs5 e5 fs5 a5 e5 cs5] [g3 d4 fs4 a4 b4 d5 a4 fs4] [b3 fs4 a4 d5 e5 fs5 d5 a4] [a3 e4 a4 cs5 d5 e5 cs5 a4]>" + 60) # s "pn-arpa" # gain "0.7 0.5 0.6 0.5" # pan (range 0.3 0.7 sine) # room 0.5 # size 0.9 # orbit 4
+
+-- La vuelta: el glockenspiel dobla el tema una octava arriba, solo las notas largas.
+d5 $ mask "<f!40 t!16 f!8>" $ n ("<[fs6 ~ ~ ~ d6 ~ ~ ~] [b5 ~ ~ ~ ~ ~ e6 ~] [fs6 ~ a6 ~ ~ ~ ~ ~] [e6 ~ ~ ~ ~ ~ ~ ~]>" + 60) # s "pn-glock" # gain 0.55 # room 0.6 # size 0.9 # delay 0.3 # delaytime (3/8) # delayfeedback 0.3 # orbit 5
+
+-- Campanas al empezar cada sección.
+d6 $ mask "<t f!7 t f!15 t f!15 t f!15 t f!7>" $ s "pn-campanas" # n "<0 3 5 8 2>" # gain 0.6 # room 0.7 # size 0.95 # orbit 6
+
+-- El final: el primer acorde, abierto, cada dos compases, hasta apagarse.
+d7 $ mask "<f!56 t!8>" $ slow 2 $ n ("[d3,a3,e4,fs4,a4] ~ ~ ~" + 60) # s "pn-suave" # gain (slow 8 $ range 1 0.6 saw) # room 0.6 # size 0.95 # orbit 7
